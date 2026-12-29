@@ -2,6 +2,7 @@
 
 import json
 import subprocess
+import time
 from types import SimpleNamespace
 
 import pytest
@@ -101,6 +102,24 @@ def test_provider_failure_is_retried_once_then_raised(db, fake):
     assert len(left) == 1
     fake(down, ok("E1"))
     assert A.answer(db, QUESTION, CONFIG)[1]["outcome"] == "answered"
+
+
+def test_every_retry_counts_in_cost_and_latency(db, monkeypatch):
+    down = models.APIError("down", request=SimpleNamespace(headers={}), body=None)
+    replies = iter(["not json", ok("E1"), down, ok("E1")])
+
+    def call(model, messages, schema, **kw):
+        time.sleep(0.05)
+        r = next(replies)
+        if isinstance(r, Exception):
+            raise r
+        return models.Reply(r if isinstance(r, str) else json.dumps(r), model, {"input": 1, "output": 1}, 0.001, 50.0)
+
+    monkeypatch.setattr(models, "call", call)
+    _, trace = A.answer(db, QUESTION, CONFIG)  # a bad reply is paid for
+    assert trace["total_ms"] >= 100 and trace["cost"] == 0.002 and len(trace["failures"]) == 1
+    _, trace = A.answer(db, QUESTION, CONFIG)  # a failed call returns no usage, so only its time is known
+    assert trace["total_ms"] >= 100 and trace["cost"] == 0.001 and len(trace["failures"]) == 1
 
 
 def test_uncovered_version_does_not_call_the_model(db, fake):
