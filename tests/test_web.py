@@ -355,18 +355,28 @@ def test_page_builds_no_html_from_text(server):
 
 @pytest.mark.skipif(not Path(CHROME).exists(), reason="needs Chrome")
 def test_script_in_a_question_is_shown_as_text(fake, server, monkeypatch, tmp_path):
-    """A real browser asks a question with a script in it, and gets one back in the answer."""
+    """A real browser asks a question with a script in it, gets one back in the answer, then edits the question."""
     bad = "<script>document.title='hacked'</script><img src=x onerror=\"document.title='hacked'\">"
     fake(ok("E1", answer=f"- {bad}\n\n{bad}"))
     monkeypatch.setitem(web.STATIC, "/", (str(tmp_path / "page.html"), "text/html; charset=utf-8"))
     monkeypatch.setitem(web.STATIC, "/drive.js", (str(tmp_path / "drive.js"), "text/javascript"))
     page = (web.PAGE / "index.html").read_text()
     (tmp_path / "page.html").write_text(page.replace("</head>", '<script src="/drive.js" defer></script></head>'))
-    (tmp_path / "drive.js").write_text("const t = setInterval(() => { if (info) { clearInterval(t); ask(%s); } }, 20);" % json.dumps(f"probes {bad}"))
-    dom = subprocess.run([CHROME, "--headless", "--disable-gpu", f"--user-data-dir={tmp_path / 'chrome'}", "--virtual-time-budget=8000",
+    (tmp_path / "drive.js").write_text("""
+        const t = setInterval(() => { if (info) { clearInterval(t); ask(%s); } }, 20);
+        const u = setInterval(() => {
+          if (!current || busy) return;
+          clearInterval(u);
+          document.querySelector(".asked .again").click();
+          document.querySelector(".asked textarea").value = %s;
+          document.querySelector(".asked form").requestSubmit();
+        }, 20);""" % (json.dumps(f"probes {bad}"), json.dumps(f"edited probes {bad}")))
+    dom = subprocess.run([CHROME, "--headless", "--disable-gpu", f"--user-data-dir={tmp_path / 'chrome'}", "--virtual-time-budget=8000", "--window-size=1400,900",
                           "--dump-dom", f"http://127.0.0.1:{server.port}/"], capture_output=True, text=True, timeout=60).stdout
-    thread = dom.split('id="thread"', 1)[1].split('id="dock"', 1)[0]
-    assert "Sources for this answer" in thread and thread.count("&lt;script&gt;document.title") >= 3
+    thread, right = dom.split('id="thread"', 1)[1].split('id="dock"', 1)
+    assert "Sources for this answer" in right and "Sources for this answer" not in thread  # beside the answer, not below it
+    assert '<p class="bubble">edited probes' in thread and right.count('class="sources"') == 1 and dom.count('title="probes') == 1
+    assert thread.count("&lt;script&gt;document.title") >= 3
     assert "<script" not in thread and "<img" not in thread and "<title>hacked" not in dom
 
 

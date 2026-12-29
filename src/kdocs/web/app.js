@@ -26,6 +26,8 @@ let busy = false;
 let opener = null; // the card button that opened the panel
 let sideBefore = null;
 const nodes = new Map(); // run -> its element on screen
+const beside = matchMedia("(min-width: 900px)"); // room for the sources to the right of the answer
+const list = $("sources"); // kept here because it moves in and out of the thread
 
 // ---------- small helpers ----------
 
@@ -225,20 +227,21 @@ function openPanel(source, from) {
   markOpen(false);
   opener = from;
   markOpen(true);
-  if (panel.hidden && !phone() && innerWidth < 1200 && document.body.dataset.side !== "closed") { sideBefore = true; side(false); }
+  if (panel.hidden && !phone() && !beside.matches && document.body.dataset.side !== "closed") { sideBefore = true; side(false); }
   panel.querySelectorAll(".drawn").forEach((box) => box.stop?.());
   const lines = strip(source, Infinity);
   const toQuote = () => { lines.scrollTop = Math.max(0, lines.querySelector(".q").offsetTop - lines.clientHeight / 4); };
   const drawings = (source.drawings ?? []).map((d) => drawn(d, toQuote)); // answers saved before this existed have none
   const wide = el("button", { type: "button", class: "icon widen", "aria-label": "Wider panel", "aria-pressed": String(panel.hasAttribute("data-wide")),
     onclick: () => { wide.setAttribute("aria-pressed", String(panel.toggleAttribute("data-wide"))); } }, icon("wide"));
-  const close = el("button", { type: "button", class: "icon", "aria-label": "Close the source panel", onclick: closePanel }, icon("close"));
+  const back = el("button", { type: "button", class: "back", onclick: closePanel }, icon("back"), "Back to the sources");
   panel.replaceChildren(el("header", {},
-    el("div", { class: "bar" }, el("div", { class: "spot" }, el("strong", {}, place(source)), el("span", { class: "badge" }, source.badge)), wide, close),
+    el("div", { class: "bar" }, back, wide),
+    el("div", { class: "spot" }, el("strong", {}, place(source)), el("span", { class: "badge" }, source.badge)),
     where(source), sourceTools(source)), drawings.length ? el("div", { class: "drawings" }, drawings) : "", lines);
   panel.hidden = false;
   cover();
-  close.focus();
+  back.focus();
   toQuote();
 }
 
@@ -265,20 +268,20 @@ function meta(run) {
     el("span", {}, `This request: ${seconds(r.ms)}, ${dollars(r.cost)}${r.loaded_model ? ", with the search model loading" : ""}`));
 }
 
-function tools(run) {
+function tools(entry, run) {
+  const copy = copyButton("Copy answer", run.result.answer);
+  if (entry.mode !== "kubernetes") return el("div", { class: "tools" }, copy);
   const raw = el("pre", { class: "raw", tabindex: "0", hidden: true }, run.result.raw);
   const toggle = button("Raw JSON", () => { raw.hidden = !raw.hidden; toggle.setAttribute("aria-expanded", String(!raw.hidden)); });
   toggle.setAttribute("aria-expanded", "false");
-  return [el("div", { class: "tools" }, toggle, copyButton("Copy command", run.result.command)), raw];
+  return [el("div", { class: "tools" }, copy, toggle, copyButton("Copy command", run.result.command)), raw];
 }
 
 function sources(entry, run) {
-  const list = run.result.sources;
-  if (!list.length) return null;
   const about = entry.mode === "kubernetes" ? "They support the answer as a whole, not one sentence each."
     : `They support the answer as a whole, not one sentence each. Read from commit ${run.result.git_commit}.`;
-  return el("section", { class: "sources" }, el("h3", {}, "Sources for this answer"), el("p", {}, about),
-    el("ol", {}, list.map((s, n) => card(s, n + 1))));
+  return el("section", { class: "sources" }, entry.runs.length > 1 && el("h2", {}, label(run.config)), el("h3", {}, "Sources for this answer"), el("p", {}, about),
+    el("ol", {}, run.result.sources.map((s, n) => card(s, n + 1))));
 }
 
 function check(entry, run) {
@@ -313,6 +316,43 @@ function check(entry, run) {
   return el("section", { class: "check" }, el("h3", {}, "Your check"), form);
 }
 
+function addSources(entry, run) {
+  if (!run.result?.sources.length) return;
+  list.append(sources(entry, run));
+  list.hidden = false;
+}
+
+function placeSources() { // beside the answer, or below it when the window is narrow
+  if (beside.matches) $("panel").before(list);
+  else $("thread").firstChild.append(list);
+  cover();
+}
+
+function asked(entry) {
+  const box = el("div", { class: "asked" });
+  const read = () => box.replaceChildren(el("p", { class: "bubble" }, entry.question), el("div", { class: "tools" },
+    copyButton("Copy question", entry.question), el("button", { type: "button", class: "link again", disabled: busy, onclick: edit }, "Edit question")));
+  const cancel = () => { read(); box.querySelector(".again").focus(); };
+  const edit = () => {
+    const text = el("textarea", { rows: "2", maxlength: info?.max_question, "aria-label": "Edit your question" });
+    const form = el("form", {}, text, el("div", { class: "tools" }, el("span", { class: "quiet" }, "Sent as a new question with the same settings"),
+      button("Cancel", cancel), el("button", { class: "solid" }, "Send")));
+    text.value = entry.question;
+    text.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); form.requestSubmit(); }
+      if (e.key === "Escape") { e.stopPropagation(); cancel(); }
+    });
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      if (!busy && info && text.value.trim()) send(text.value, entry.mode, entry.version, entry.runs.map((r) => r.config));
+    });
+    box.replaceChildren(form);
+    text.focus();
+  };
+  read();
+  return box;
+}
+
 function runNode(entry, run) {
   const title = entry.runs.length > 1 && el("h2", {}, label(run.config));
   if (run.state === "waiting") {
@@ -329,7 +369,7 @@ function runNode(entry, run) {
   const r = run.result;
   const why = DECLINED[r.outcome]?.[entry.mode];
   return el("section", { class: "run" }, title, el("div", { class: "answer" }, answerNodes(r.answer)), why && el("p", { class: "why" }, why),
-    meta(run), entry.mode === "kubernetes" && tools(run), sources(entry, run), entry.mode === "kubernetes" && check(entry, run));
+    meta(run), tools(entry, run), entry.mode === "kubernetes" && check(entry, run));
 }
 
 function pick(entry) {
@@ -347,18 +387,22 @@ function show(entry) {
   if (!$("panel").hidden) { opener = null; closePanel(); }
   current = entry;
   nodes.clear();
+  list.replaceChildren();
+  list.hidden = true;
   document.title = entry ? `${entry.question.slice(0, 60)} | kdocs` : "kdocs test console";
   if (entry) {
     if (mode() !== entry.mode) { document.querySelector(`#mode input[value="${entry.mode}"]`).checked = true; drawMode(); }
     const sent = entry.runs.find((r) => r.result)?.result.sent ?? entry.text;
     for (const run of entry.runs) nodes.set(run, runNode(entry, run));
     $("thread").replaceChildren(el("div", { class: entry.runs.length > 1 ? "column two" : "column" },
-      el("p", { class: "bubble" }, entry.question), sent !== entry.question && el("p", { class: "sent" }, `Sent as: ${sent}`),
+      asked(entry), sent !== entry.question && el("p", { class: "sent" }, `Sent as: ${sent}`),
       el("div", { class: "runs" }, entry.choose ? pick(entry) : [...nodes.values()])));
+    if (!entry.choose) for (const run of entry.runs) addSources(entry, run);
   } else {
     $("thread").replaceChildren(el("div", { class: "column start" }, el("div", {}, el("h2", {}, START[mode()]),
       el("ul", {}, EXAMPLES[mode()].map((q) => el("li", {}, el("button", { type: "button", disabled: busy, onclick: () => ask(q) }, q)))))));
   }
+  placeSources();
   $("thread").scrollTop = 0;
   drawHistory();
 }
@@ -368,14 +412,18 @@ function redraw(entry, run) {
   const node = runNode(entry, run);
   nodes.get(run)?.replaceWith(node);
   nodes.set(run, node);
+  addSources(entry, run);
 }
 
 function ask(question) {
   const isK8s = mode() === "kubernetes";
   const compare = isK8s && info.compare && $("compare").checked;
-  const names = compare ? ["part1", "final"] : [isK8s ? $("config").value : null];
-  const entry = { id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, at: new Date().toISOString(), mode: mode(),
-    question, text: question, version: isK8s ? $("version").value : "auto", choose: null, runs: names.map((config) => ({ config, state: "queued" })) };
+  send(question, mode(), isK8s ? $("version").value : "auto", compare ? ["part1", "final"] : [isK8s ? $("config").value : null]);
+}
+
+function send(question, where, version, names) {
+  const entry = { id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, at: new Date().toISOString(), mode: where,
+    question, text: question, version, choose: null, runs: names.map((config) => ({ config, state: "queued" })) };
   past.unshift(entry);
   work(entry);
 }
@@ -404,7 +452,7 @@ async function work(entry) {
     }
     if (reply.error) Object.assign(run, { state: "error", error: reply.error, ms: reply.ms, cost: reply.cost });
     else { Object.assign(run, { state: "done", result: reply }); if (entry.mode === "kubernetes" && reply.loaded_model) info.warm = true; }
-    if (entry === current && reply.sent && reply.sent !== entry.question && !document.querySelector(".sent")) document.querySelector(".bubble").after(el("p", { class: "sent" }, `Sent as: ${reply.sent}`));
+    if (entry === current && reply.sent && reply.sent !== entry.question && !document.querySelector(".sent")) document.querySelector(".asked").after(el("p", { class: "sent" }, `Sent as: ${reply.sent}`));
     redraw(entry, run);
     say(reply.error ? reply.error.title : "The answer is ready.");
   }
@@ -440,6 +488,7 @@ function cover() { // on a phone the sidebar and the panel lie on top, so what i
   $("shade").hidden = !(phone() && open);
   $("main").inert = phone() && (open || panel);
   $("sidebar").inert = phone() && panel;
+  list.inert = beside.matches && panel; // the open file covers the list
 }
 
 function side(open) {
@@ -481,6 +530,7 @@ document.addEventListener("keydown", (e) => {
   if (!$("panel").hidden) closePanel();
   else if (phone() && document.body.dataset.side !== "closed") { side(false); $("side-open").focus(); }
 });
+beside.addEventListener("change", placeSources);
 matchMedia("(max-width: 760px)").addEventListener("change", (e) => side(!e.matches));
 
 function theme(name) {

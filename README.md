@@ -129,6 +129,7 @@ as `./ask`, and nothing else in this project needs it.
 - **Kubernetes docs** calls the same function as `./ask`. Each quote is shown in its place in the file, with a link to those
   lines on GitHub at the pinned commit. A cited Mermaid diagram is drawn and a cited picture is loaded from GitHub at that
   commit, above the raw lines. Most diagrams in the docs are not in the index, so they cannot be cited.
+  The sources are to the right of the answer, or below it in a narrow window.
 - **This system** answers questions about this project from its own committed files, and quotes them the same way. It has
   its own small keyword index and prompt, so it cannot change what `./ask` does.
 - Questions asked here are not experiments. They never go into the experiment log. Their cost goes into
