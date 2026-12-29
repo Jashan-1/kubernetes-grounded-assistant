@@ -3,8 +3,10 @@
 Answers Kubernetes questions from the official docs for versions 1.35 to 1.38. Every answer comes with exact
 quotes, copied from the docs by code. The model never writes a quote.
 
-**Status: work in progress.** Part 1 is frozen (git tag `part1`): `gpt-6-luna`, hybrid search and 16 chunks. The
-cheaper and faster Part 2 is being tested. See [Status](#status).
+**Status (2026-12-30): the final version is not frozen yet, and the 30 hidden questions have not been run.**
+`./ask` runs Part 1 (git tag `part1`): `gpt-6-luna`, hybrid search and 16 chunks. Part 2 had to cost at most a fifth of
+Part 1 and have at most half its p95 time, without losing quality. Nine setups were tried and none did it.
+See [Results](#results).
 
 ## Run it
 
@@ -12,26 +14,27 @@ You need [uv](https://docs.astral.sh/uv/), git and an OpenAI API key.
 
 ```sh
 cp .env.example .env                # then put your own key in OPENAI_API_KEY
-uv run python -m kdocs.ingest       # downloads the docs at the pinned commits (about 290 MB) and builds the index (about 90 MB)
+uv run python -m kdocs.ingest       # downloads the docs at the pinned commits (about 290 MB) and builds the index (about 100 MB)
 uv run python -m kdocs.dense        # embeds every chunk: 22 minutes on an M3 Pro GPU, not measured on CPU
 ./ask "How do readiness probes work in 1.36?"
 ```
 
 A ready-made index, so the two build steps can be skipped, is not published yet.
 
-What it needs, measured from a fresh clone with empty caches on an Apple M3 Pro (2026-12-29):
+What it needs, measured from a fresh clone with empty caches on an Apple M3 Pro (2026-12-29). The index has grown since, so
+its size is from 2026-12-30. The fresh-clone test has not been repeated on the final version yet.
 
 | | |
 |---|---|
 | Python packages | 220 MB download on a Mac, 333 MB on Linux (from the lock file, not installed there). About 860 MB on disk |
 | Embedding model | 1.2 GB, downloaded once by the first question. Took 4 minutes in this test |
-| Index | 89 MB, plus 20 MB of vectors |
+| Index | 99 MB, plus 79 MB of vectors |
 | Memory | Up to 2.9 GB with the Mac GPU, 4.1 GB on CPU |
 | One `./ask` from a cold start | 6 to 8 seconds, including the model call |
 | Search once warm | 39 ms at p50 on the Mac GPU, about 90 ms on CPU |
 
-If you were sent a key, put it in `.env` the same way. `GROQ_API_KEY` is only needed for configs that use a
-model on Groq; there are none yet. Every paid call is added to `experiments/spend.csv`.
+If you were sent a key, put it in `.env` the same way. `GROQ_API_KEY` is only needed for the Part 2
+configs that use an open-weights model on Groq (`p2-1` to `p2-5` and `p2-8`). Every paid call is added to `experiments/spend.csv`.
 
 ## Output
 
@@ -63,7 +66,7 @@ To check one, look for its text in `git show <commit>:<file>`, with the commit f
 | Asks only about an uncovered version, such as 1.34 | Says it is not covered, without calling a model |
 | Mentions an uncovered version only as background | Answered for the version being asked about |
 | Is not answered by the docs | Says so, with empty `quotes`, because a quote that supports nothing would mislead |
-| The docs cover only part of the question | The model is told to answer that part and say what is missing (not measured separately) |
+| The docs cover only part of the question | The model is told to answer that part and say what is missing. Part 1 sometimes says the docs lack something that they do have, see [Results](#results) |
 | Asks broadly what changed | The model is told to say the list is not complete (not measured separately) |
 | The model cannot be reached | One retry, then an error in `answer`, empty `quotes` and exit code 1 |
 
@@ -87,35 +90,70 @@ This makes quotes exact. It does not prove that a quote supports the answer, so 
 - **Shared text is stored once.** The four versions hold 51,334 chunks, but only 19,285 are different.
 - **Search text and quoted text are separate.** Tags are cleaned for search and for the model. Positions always
   refer to the raw file.
-- **One page from outside the docs folder is indexed:** the version skew policy, `content/en/releases/version-skew-policy.md`.
+- **Two files from outside the docs folder are indexed:** the version skew policy, `content/en/releases/version-skew-policy.md`,
+  and the release schedule, `data/releases/schedule.yaml`.
+- **Release dates, diagram text and picture descriptions are searched only when a config asks.** They are 54 extra pieces with
+  their own keyword table, so Part 1 still finds exactly the same text as before. `./ask --config f2` uses them.
 - **Front matter is indexed.** The stage of a feature gate (alpha, beta or stable) exists only there.
 
 Rules that were fixed before the results they apply to are in
 [experiments/decisions.md](experiments/decisions.md).
 
-## Status
+## Results
 
-| Part | State |
-|---|---|
-| Index, version rules, hybrid search, `./ask` | Working |
-| Run log and spend ledger | Working. Runs that would take the total above $25 are refused |
-| Development questions | 70 written, with 164 gold texts checked against git |
-| Hidden questions | 30 written and kept outside this repository. Their SHA-256 is in `decisions.md` |
-| Search | BM25 and dense search, fused. Recall@8 is 79.9% and Recall@10 is 81.5% on 64 development questions. Two rerankers were tried and were too slow |
-| Answer quality | Part 1 got 58 of 70 development questions correct in one run, graded by a model (gpt-6.1-terra). Not yet compared with hand grades, and the hidden questions have not been run |
-| Cheaper and faster version, with an open-weights model | Not started |
+All scores are on the 70 development questions, which were also used to choose between setups. The hidden questions are the
+fair test, and they have not been run. A model (gpt-6.1-terra) graded the answers. Every quote in every run below was exact and
+from the right version.
 
-Every run, failed ones included, is in [experiments/experiment_log.csv](experiments/experiment_log.csv). Every answer
-is in `experiments/runs/`, every grade in `experiments/judged/`, and the rules and decisions in
-[experiments/decisions.md](experiments/decisions.md). Model spend is in `experiments/spend.csv`.
+| Setup | Model | Correct | Wrong refusals | Cost per 1 million questions | p50 / p95 ms |
+|---|---|---|---|---|---|
+| **Part 1**, two runs | gpt-6-luna | 58 and 60 | 0 and 0 | $569 | 2,040 / 3,601 and 1,952 / 4,003 |
+| *Part 2 target* | | *at least 56* | *0* | *$114* | *p95 1,901* |
+| P2-1, open-weights model on Groq | gpt-oss-120b | 51 | 1 | $2,013 | 1,114 / 2,021 |
+| P2-2, low reasoning effort | gpt-oss-120b | 45 | 3 | $1,853 | 776 / 1,460 |
+| P2-3, P2-1 with shorter answers | gpt-oss-120b | 53 | 2 | $2,012 | 1,011 / 1,795 |
+| P2-4a, 8 chunks | gpt-oss-120b | 49 | 1 | $1,296 | 918 / 1,392 |
+| P2-4b, 4 chunks | gpt-oss-120b | 49 | 2 | $921 | 855 / 1,361 |
+| P2-5, smaller model, 4 chunks | gpt-oss-20b | 45 | 1 | $479 | 841 / 1,478 |
+| P2-6, Part 1's model, 4 chunks | gpt-6-luna | 52 | 0 | $229 | 1,721 / 3,408 |
+| P2-7, P2-6 with a reranker | gpt-6-luna | 49 | 3 | $245 | 2,125 / 3,877 |
+| P2-8, evidence for each claim | gpt-oss-120b | 48 | 2 | $2,216 | 1,308 / 2,228 |
+
+- **Part 2 missed.** No setup reaches 56 correct, and none meets the cost target. Some on Groq meet the time target. Groq costs are
+  without its caching discount.
+- **The final version will be based on Part 1**, with two changes that each passed a rule written before its run:
+
+| Change | Correct | Wrong refusals | Cost per 1 million questions | p50 / p95 ms |
+|---|---|---|---|---|
+| F1: says "I did not find it in the pages I checked", not "the docs do not say" | 61 | 0 | $578 | 1,900 / 3,910 |
+| F2: F1, and also searches release dates, diagram text and picture descriptions | 62 | 0 | $578 | 1,894 / 3,950 |
+
+- **F1 and F2 are not proven to be more correct than Part 1.** Grades change by a few questions between runs even when the text sent is the
+  same. F1 is about honest wording: in the two Part 1 runs, 17 and 19 answers said the docs lack something, and at least 4 in each
+  were false. In F1, 3 to 5 such claims remain, and none was found to be false. F2 adds answers to date questions, such as when 1.36
+  reaches its end of life. The label of that question still says "not in the docs", so F2's answer to it is counted as wrong.
+- **Whether quotes support the answer is not reliably measured.** The author checked the grading model by hand twice, on 20 answers each time.
+  On correctness they agreed on 17 of 20. On support they agreed on 14 of 20, and on 12 of 20 after the rule was changed. 16 was needed, so support
+  scores are in the log but were not used to choose. Neither check is
+  independent: the author had seen an AI review before finishing the first, and the second was AI-assisted.
+- **Search:** Recall@8 is 79.9% and Recall@10 is 81.5% on the 64 questions that have an answer in the docs. With 16 chunks and linked files, the
+  model receives 89.3% of the text it needs.
+- **Spend so far:** $5.07 on models, for everything. Runs that would take the total above $25 are refused.
+
+The 70 development questions have 164 gold texts, checked against git. The 30 hidden questions are kept outside this repository, and their SHA-256 is
+in `decisions.md`. Every run, failed ones included, is in [experiments/experiment_log.csv](experiments/experiment_log.csv). Every answer
+is in `experiments/runs/`, every grade in `experiments/judged/`, the hand checks in `experiments/grading/`, and the rules and
+decisions in [experiments/decisions.md](experiments/decisions.md). Each paid call is in `experiments/spend.csv`.
 
 Known limits:
 
 - A fact in one or two lines of a long section on another topic can be missed by the search. "Why does kubectl apply
   say it's unchanged?" is not answered reliably for this reason, although the docs explain it.
 - Version rules are plain patterns. Unusual wording can still add or drop the "Not covered" note.
-- Images, and the few HTML, JSON and Python files in the docs, are not indexed. Counts are in
-  `data/ingest_report.json`.
+- An answer can only be as good as the text the search finds. For "how to back up etcd and put it back" the restore steps are in the docs, but
+  the search does not send them.
+- The pictures themselves are not read, only their descriptions. The few HTML, JSON and Python files in the docs are not indexed. Counts are
+  in `data/ingest_report.json`.
 
 ## Test console
 
@@ -128,7 +166,7 @@ as `./ask`, and nothing else in this project needs it.
 
 - **Kubernetes docs** calls the same function as `./ask`. Each quote is shown in its place in the file, with a link to those
   lines on GitHub at the pinned commit. A cited Mermaid diagram is drawn and a cited picture is loaded from GitHub at that
-  commit, above the raw lines. Most diagrams in the docs are not in the index, so they cannot be cited.
+  commit, above the raw lines. Most diagrams can only be cited with a config that searches them, such as `f2`.
   The sources are to the right of the answer, or below it in a narrow window.
 - **This system** answers questions about this project from its own committed files, and quotes them the same way. It has
   its own small keyword index and prompt, so it cannot change what `./ask` does.
@@ -155,6 +193,7 @@ uv run python -m kdocs.evaluate --config draft \
 | `src/kdocs/answer.py`, `models.py` | Prompt, quotes, model calls, prices, spend |
 | `src/kdocs/evaluate.py`, `judge.py`, `retrieval.py`, `check_questions.py` | Logged runs, scoring, search experiments, question checks |
 | `src/kdocs/web.py`, `web/`, `system.py` | The test console: its server, its page, and the answers about this project |
+| `experiments/*.py`, `grade`, `grading/` | Scripts for single experiments, and the page for grading by hand |
 | `configs/` | One file per setup. Choose one with `./ask --config <name>` |
 
 ## Credits
