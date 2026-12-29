@@ -7,7 +7,7 @@ import zlib
 import pytest
 
 from kdocs.ingest import MANIFEST, VERSIONS, read_blobs, sentences, units
-from kdocs.retrieve import bm25, connect
+from kdocs.retrieve import bm25, connect, search
 
 
 @pytest.fixture(scope="module")
@@ -25,7 +25,7 @@ def texts(db, question, version, k=10):
 def files(db, question, version, k=10):
     return [
         row[0]
-        for cid, _ in bm25(db, question, version, k)
+        for cid in search(db, question, version, k)  # what the assistant really gets, linked files included
         for row in db.execute("SELECT file FROM occurrences WHERE chunk_id = ? AND version = ?", (cid, version))
     ]
 
@@ -102,8 +102,6 @@ def test_feature_gate_stage_is_found(db):
     assert any("stage: stable" in t and 'fromVersion: "1.33"' in t for t in gate)
 
 
-@pytest.mark.xfail(strict=True, reason="The YAML ranks 20th: it has almost no words to match. The page that shows it "
-                   "ranks first, so Stage 2 will add the example files a retrieved chunk points to.")
 def test_yaml_example_is_found(db):
     assert any(f.endswith("examples/debug/termination.yaml") for f in files(db, "pod termination message yaml", "1.38"))
 
