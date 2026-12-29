@@ -112,6 +112,12 @@ def test_sentence_splitting():
         "Use a tool, e.g. Helm.", "See `a. B` and {{< x text=\"Hi. You\" >}} now.", "Naïve café?", "Yes."]
 
 
+def test_a_glossary_tag_on_its_own_line_does_not_split_a_sentence():
+    raw = b'If it fails, the\n{{< glossary_tooltip text="endpoint" term_id="e" >}}\ncontroller removes the IP.\n{{< note >}}\nHi you.'
+    assert [u.text for u in units(raw, "1.38", {}) if u.kind == "sentence"] == [
+        "If it fails, the endpoint controller removes the IP.", "Hi you."]
+
+
 def test_table_rows_carry_their_headers_but_quotes_do_not():
     md = b"| Name | Meaning |\n|---|:--|\n| `a` | one |\n| b | two \\| three |\n"
     html = (b"<table>\n<thead><tr><th>Field</th><th>Description</th></tr></thead>\n"

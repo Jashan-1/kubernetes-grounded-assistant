@@ -161,7 +161,8 @@ FENCE = re.compile(rb"\s*(?:[-*+]\s+)?(`{3,}|~{3,})\s*([\w-]*)")
 HEADING = re.compile(rb" {0,3}(#{1,6})\s+(.+)")
 ITEM = re.compile(rb"(\s*)(?:[-*+]|\d+[.)])\s+\S")
 FIELD = re.compile(rb"(\s*)- \*\*")
-TAG_LINE = re.compile(rb"\s*(?:\{\{[<%][^{}]*[%>]\}\}\s*)+$")
+# a line of block tags such as note or tabs. The excluded tags are words that sit inside a sentence
+TAG_LINE = re.compile(rb"\s*(?:\{\{[<%](?!\s*(?:glossary_tooltip|skew|param|latest-))[^{}]*[%>]\}\}\s*)+$")
 ROW = re.compile(rb"<tr\b.*?</tr>", re.S | re.I)
 METRIC = re.compile(rb'<div class="metric" .*?(?=<div class="metric" |\Z)', re.S)
 PROTECTED = re.compile(rb"\{\{.*?\}\}|`[^`]*`", re.S)
@@ -297,8 +298,8 @@ def spans(raw, api_page):
         elif TAG_LINE.match(line):
             name = TAG.search(s.decode())
             i += 1
-            if name and name[1] == "mermaid":
-                while i < n and b"/mermaid" not in lines[i][1]:
+            if name and name[1] in ("mermaid", "comment"):  # diagrams, and text the website hides
+                while i < n and b"/" + name[1].encode() not in lines[i][1]:
                     i += 1
             elif b"feature-state" in s and b"feature_gate_name" not in s:
                 yield start, start + len(line), "sentence", []  # states the version itself

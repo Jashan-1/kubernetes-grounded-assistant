@@ -68,7 +68,7 @@ def test_bad_output_is_retried_once_then_declined(db, fake, bad):
     assert trace["outcome"] == "answered" and len(trace["failures"]) == 1 and trace["cost"] == 0.002
     fake(bad, bad)
     result, trace = A.answer(db, QUESTION, CONFIG)
-    assert trace["outcome"] == "rejected_output" and result["quotes"] == [] and "do not answer" in result["answer"]
+    assert trace["outcome"] == "rejected_output" and result["quotes"] == [] and "could not find" in result["answer"]
 
 
 def test_unsupported_answer_never_shows_the_models_own_text(db, fake):

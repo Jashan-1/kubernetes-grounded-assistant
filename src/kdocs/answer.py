@@ -17,7 +17,7 @@ KEY = re.compile(r"\bg?sk[-_]\S+")  # providers may echo part of a key in an err
 MIN_QUOTE = 25  # shorter quotes are widened to include the unit next to them
 
 PROMPTS = {
-    "v1": """You answer questions about Kubernetes using only the documentation excerpts you are given.
+    "v2": """You answer questions about Kubernetes using only the documentation excerpts you are given.
 
 Rules:
 - Use only the excerpts. Never add facts from your own knowledge, even if you are sure.
@@ -27,7 +27,8 @@ Rules:
 - If the excerpts do not answer the question, set supported to false, evidence_ids to [] and answer to "".
 - If the question assumes something the excerpts show is wrong, set supported to true, correct it and cite the proof.
 - Each excerpt names its Kubernetes versions. When asked about several versions, say what is the same and what
-  differs, and cite evidence from each version. Never say something changed only because an excerpt is missing.
+  differs. evidence_ids must then include at least one excerpt from every version you were asked about.
+  Never say something changed only because an excerpt is missing.
 - In a feature gate file the current stage is the last entry, and fromVersion is when that stage began.
 - Answer directly and plainly in a few sentences. Include commands or YAML only when they help.
 - Do not mention excerpts or evidence IDs in the answer.""",
@@ -176,9 +177,10 @@ def answer(db, question, config, purpose="ask"):
     trace["chunks"] = {v: search(db, question, v, k) for v in resolved.versions}
     evidence, ids = show(load(db, trace["chunks"]))
     trace["retrieval_ms"] = (time.perf_counter() - started) * 1000
-    declined = f"The Kubernetes {', '.join(resolved.versions)} docs I searched do not answer this question."
+    declined = f"I could not find an answer to this in the Kubernetes {', '.join(resolved.versions)} docs."
+    declined += notes(resolved._replace(assumed=False))
     if not ids:
-        return done(declined + notes(resolved), [], "nothing_found")
+        return done(declined, [], "nothing_found")
 
     try:
         out = ask_model(question, resolved.versions, evidence, ids, config, trace, purpose)
@@ -186,9 +188,9 @@ def answer(db, question, config, purpose="ask"):
         e.trace = done("", [], "provider_error")[1]
         raise
     if out is None:
-        return done(declined + notes(resolved), [], "rejected_output")
+        return done(declined, [], "rejected_output")
     if not out.supported:
-        return done(declined + notes(resolved), [], "not_supported")
+        return done(declined, [], "not_supported")
     trace["evidence_ids"] = out.evidence_ids
     quotes = build_quotes(db, [ids[i] for i in out.evidence_ids])
     return done(out.answer.strip() + notes(resolved), quotes, "answered")

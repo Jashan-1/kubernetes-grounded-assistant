@@ -11,6 +11,7 @@ import statistics
 import subprocess
 import sys
 import threading
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 
 from kdocs import models
@@ -62,7 +63,8 @@ def percentile(values, p):
     return ordered[max(0, -(-len(ordered) * p // 100) - 1)]
 
 
-def run(config_name, questions, changed, notes=""):
+def run(config_name, questions, changed, notes="", workers=1):
+    """More than one worker is faster but distorts latency, so p50 and p95 are then left unmeasured."""
     config = load_config(config_name)
     estimate = len(questions) * models.cost_of(config["model"], ESTIMATE)
     before = models.spent()
@@ -79,14 +81,15 @@ def run(config_name, questions, changed, notes=""):
     RUNS.mkdir(parents=True, exist_ok=True)
     traces = []
     try:
-        db = connect()
-        with (RUNS / f"{row['run_id']}.jsonl").open("w") as f:
+        def one(q):
+            try:
+                return q, *answer(connect(), q["question"], config, purpose=row["run_id"])
+            except ProviderError as e:
+                return q, None, e.trace
+
+        with ThreadPoolExecutor(workers) as pool, (RUNS / f"{row['run_id']}.jsonl").open("w") as f:
             f.write(json.dumps({"run_id": row["run_id"], "config": config}) + "\n")
-            for q in questions:
-                try:
-                    result, trace = answer(db, q["question"], config, purpose=row["run_id"])
-                except ProviderError as e:
-                    result, trace = None, e.trace
+            for q, result, trace in (pool.map if workers > 1 else map)(one, questions):
                 traces.append(trace)
                 f.write(json.dumps({"id": q["id"], "question": q["question"], "result": result, "trace": trace},
                                    ensure_ascii=False) + "\n")
@@ -103,8 +106,9 @@ def run(config_name, questions, changed, notes=""):
             cost = sum(t["cost"] for t in traces)
             row |= {"input_tokens": sum(c["input"] for c in calls), "output_tokens": sum(c["output"] for c in calls),
                     "run_cost": f"{cost:.6f}", "cost_per_question": f"{cost / len(traces):.6f}",
-                    "p50_ms": round(statistics.median(times)), "p95_ms": round(percentile(times, 95)),
                     "failures": sum(len(t["failures"]) for t in traces)}
+            if workers == 1:
+                row |= {"p50_ms": round(statistics.median(times)), "p95_ms": round(percentile(times, 95))}
         save_row(row)
     return row
 
@@ -115,7 +119,8 @@ if __name__ == "__main__":
     p.add_argument("--questions", required=True)
     p.add_argument("--changed", required=True)
     p.add_argument("--notes", default="")
+    p.add_argument("--workers", type=int, default=1, help="use 1 for any run whose latency matters")
     a = p.parse_args()
     with open(a.questions) as f:
         qs = [json.loads(line) for line in f if line.strip()]
-    print(json.dumps(run(a.config, qs, a.changed, a.notes), indent=2))
+    print(json.dumps(run(a.config, qs, a.changed, a.notes, a.workers), indent=2))
