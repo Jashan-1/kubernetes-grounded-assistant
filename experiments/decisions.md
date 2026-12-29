@@ -53,4 +53,4 @@ These rules apply to every question, development and hidden.
 - Gold texts of one question that share a `fact` number are alternatives: finding any one of them is enough. Different numbers are different facts, and a full answer needs each of them.
 - `grading` lists only the must-have points. Extra detail in `reference` is not required. Gold texts that supported only optional points (d26, d34, d37, d46) were removed, so retrieval is not scored on them. Quotes are checked separately, not through `grading`.
 - Known before any run: the version rules read d62 ("go stable in kubernetes 1.39") as history, so 1.39 is not reported as uncovered. The assistant was not changed while the questions were written.
-- Also known before any run: for d71 and d72 the version rules search only the right version, but the assistant will add a "Not covered" note about the old version, which was only background.
+- Fixed before Part 1 was frozen: for d71 and d72 the assistant would have added a "Not covered" note about an old version that was only background. The rule in `versions.py` is general and is tested on other sentences. d62 is still open.

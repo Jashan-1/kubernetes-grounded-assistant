@@ -26,6 +26,43 @@ HISTORY = re.compile(
     r"|\b(?:introduced|added|removed|deprecated|graduated?|promoted|became|become|released|dropped|went|go|reach\w*)\b"
     r"[^.?!]{0,40}\bin\s+(?:\w+\s+){0,2}$", re.I)
 
+# The rules below decide whether a version we do not have is asked about or is only part of the story.
+FILLER = r"\s+(?:(?:an?|the|our|old|older|kubernetes|k8s|version|cluster|on|in|with|running)\s+){0,3}$"
+NOW = re.compile(r"\b(?:we(?:'re| are| run| use)|i(?:'m| am| run| use)|still|currently|stuck)" + FILLER, re.I)
+PAST = re.compile(r"\b(?:back (?:on|in|with)|used to(?: \w+)?|(?:we|i|clusters?|nodes?) (?:was|were|ran)"
+                  r"|(?:upgraded|updated|moved|migrated|came|coming|switched|jumped|went)\b[^.?!]{0,30}\bfrom)" + FILLER, re.I)
+CONTRAST = re.compile(r"\bwhat(?:'?s| is| has)? (?:changed?|new|different)\b|\b(?:did|has|have)\b.{0,60}\bchanged?\b"
+                      r"|\bdiffer(?:s|ences?)?\b|\bdifferent (?:from|than|in)\b|\bcompar\w+|\bvs\b|\bversus\b"
+                      r"|\bsame (?:as|in|on|for|between|across)\b", re.I)
+JOINED = re.compile(r"\s*(?:[,/&+–—→-]|->)\s*|\W*(?:(?:and|or|to|through|until|till|than|with|also|(?:what|how) about)\W+)+"
+                    r"(?:(?:in|on|for|the)\W+)*", re.I)
+ASKS = re.compile(r"\W*(?:(?:and|so|but|ok|hi|hey)\W+)?(?:is|are|was|were|do|does|did|can|could|will|would|should|has|have"
+                  r"|how|what|which|when|where|why|who)\b", re.I)
+
+
+def background(question, found, i):
+    """Is mention i, of an uncovered version, only there as background?
+
+    "We needed a gate on 1.32, is it still needed in 1.37?" asks about 1.37. Next to a covered version, an uncovered
+    one is asked about only when it is what the user runs now, is compared, is joined to another version
+    ("1.34 and 1.36"), or has a question of its own ("does it work in 1.34? we also have 1.36").
+    """
+    # shortcut: loose pairs such as "was it in 1.34 already or only from 1.36" lose the note, extend JOINED if they matter
+    _, start, end = found[i]
+    if CONTRAST.search(question) or NOW.search(question[:start]):
+        return False
+    if PAST.search(question[:start]):
+        return True
+    covered = [m for m in found if f"1.{m[0]}" in VERSIONS]
+    joined = any(JOINED.fullmatch(question[found[n][2] : found[n + 1][1]]) for n in (i - 1, i) if 0 <= n < len(found) - 1)
+    if joined or not covered:
+        return False
+    opens = max((m.end() for m in re.finditer(r"[.?!;]\s|\n", question[:start])), default=0)
+    stop = re.search(r"[.?!;](?:\s|$)|\n", question[end:])
+    closes = end + stop.start() if stop else len(question)
+    own_question = ASKS.match(question[opens:closes]) and not any(opens <= m[1] < closes for m in covered)
+    return not own_question
+
 
 class Resolved(NamedTuple):
     versions: list[str]  # searched, oldest first
@@ -44,9 +81,12 @@ def resolve(question):
         return Resolved(list(VERSIONS), [], False)
 
     asked = set()
+    skip = {i for i, m in enumerate(found) if not first <= m[0] <= last and background(question, found, i)}
     for i, (minor, start, _) in enumerate(found):
         before = question[:start]
-        if i and RANGE.fullmatch(question[found[i - 1][2] : start]):
+        if i in skip:
+            continue
+        if i and i - 1 not in skip and RANGE.fullmatch(question[found[i - 1][2] : start]):
             low, high = sorted((found[i - 1][0], minor))
             asked |= set(range(low, min(high, low + 50) + 1))
         elif len(found) == 1 and SINCE.search(before) and COMPARES.search(question) and first <= minor < last:

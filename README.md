@@ -47,6 +47,7 @@ To check one, look for its text in `git show <commit>:<file>`, with the commit f
 | Names one version, such as `1.36` or `v1.36.2` | Only that version is searched |
 | Compares versions or gives a range | Each version is searched separately, and the model is asked to cite all of them |
 | Asks only about an uncovered version, such as 1.34 | Says it is not covered, without calling a model |
+| Mentions an uncovered version only as background | Answered for the version being asked about |
 | Is not answered by the docs | Says so, with empty `quotes`, because a quote that supports nothing would mislead |
 | The model cannot be reached | One retry, then an error in `answer`, empty `quotes` and exit code 1 |
 
@@ -66,9 +67,10 @@ This makes quotes exact. It does not prove that a quote supports the answer, so 
 
 - **1.38 comes from `main`.** `kubernetes/website` had no `release-1.38` branch when the docs were pinned on
   2026-12-29. All four versions are pinned to exact commits in `data/manifest.json`.
-- **Shared text is stored once.** The four versions hold 51,286 chunks, but only 19,243 are different.
+- **Shared text is stored once.** The four versions hold 51,334 chunks, but only 19,285 are different.
 - **Search text and quoted text are separate.** Tags are cleaned for search and for the model. Positions always
   refer to the raw file.
+- **One page from outside the docs folder is indexed:** the version skew policy, `content/en/releases/version-skew-policy.md`.
 - **Front matter is indexed.** The stage of a feature gate (alpha, beta or stable) exists only there.
 
 Rules that were fixed before the results they apply to are in
@@ -92,7 +94,8 @@ Model spend up to 2026-12-29 is $0.01.
 
 Known limits:
 
-- When a question mentions an uncovered version only as background, the answer may still add a "Not covered" note.
+- "Goes stable in 1.39" is read as history, so 1.39 is not reported as uncovered.
+- Version rules are plain patterns. Unusual wording can still add or drop the "Not covered" note.
 - Images, and the few HTML, JSON and Python files in the docs, are not indexed. Counts are in
   `data/ingest_report.json`.
 
