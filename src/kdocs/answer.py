@@ -153,7 +153,7 @@ def ask_model(question, versions, evidence, ids, config, trace, purpose):
             trace["failures"].append(str(problem))
             continue
         trace["calls"].append({"model": reply.model, "ms": reply.ms, "cost": reply.cost, **reply.usage,
-                               "output_text": reply.text})
+                               "output_text": reply.text, **({"host": reply.host} if reply.host else {})})
         try:
             out = Output.model_validate_json(reply.text)
         except ValidationError:

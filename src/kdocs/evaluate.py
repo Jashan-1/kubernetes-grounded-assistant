@@ -87,7 +87,7 @@ def run(config_names, questions, changed, notes="", workers=1):
         rows[c["name"]] = {
             "run_id": f"{now:%m%d-%H%M%S}-{c['name']}", "started_at": now.isoformat(timespec="seconds"),
             "git_commit": commit(), "status": "started", "what_changed": changed, "config": c["name"], "model": model,
-            "provider": "groq" if model.startswith("openai/") else "openai", "questions": len(questions), "notes": notes}
+            "provider": models.provider(model)[0], "questions": len(questions), "notes": notes}
     for row in rows.values():
         save_row(row)
     RUNS.mkdir(parents=True, exist_ok=True)

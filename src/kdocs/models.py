@@ -1,6 +1,7 @@
 """Model prices, the model call, and the spend ledger. Every paid call is written to the ledger."""
 
 import csv
+import json
 import os
 import threading
 import time
@@ -23,8 +24,12 @@ PRICES = {
     # Groq caches by itself and halves the price of cached input
     "openai/gpt-oss-120b": {"input": 0.33, "cached": 0.17, "cache_write": 0.33, "output": 0.71},
     "openai/gpt-oss-20b": {"input": 0.17, "cached": 0.09, "cache_write": 0.17, "output": 0.36},
+    "openrouter/google/gemma-4-26b-a4b-it:free": {"input": 0, "cached": 0, "cache_write": 0, "output": 0},
 }
 GROQ_URL = "https://api.groq.com/openai/v1"
+OPENROUTER_URL = "https://openrouter.ai/api/v1"
+# Every OpenRouter model is locked to one host: (the slug we ask for, the name the reply must carry)
+HOSTS = {"openrouter/google/gemma-4-26b-a4b-it:free": ("google-ai-studio", "Google AI Studio")}
 # These models charge 1.25x to cache every prompt over 1,024 tokens. Our prompts are nearly all unique, so opt out.
 NO_CACHE_WRITES = {"gpt-6-luna", "gpt-6.1-terra"}
 
@@ -38,6 +43,11 @@ class Reply(NamedTuple):
     usage: dict
     cost: float
     ms: float
+    host: str = ""  # the host that answered, for a model reached through OpenRouter
+
+
+class WrongHost(Exception):
+    """A host other than the locked one answered. Nothing catches this, so the run stops."""
 
 
 def load_env():
@@ -48,8 +58,15 @@ def load_env():
             os.environ.setdefault(name.strip(), value.strip().strip("\"'"))
 
 
+def provider(model):
+    """(name for the log, name of the key, base URL)"""
+    if model.startswith("openrouter/"):
+        return f"openrouter: {HOSTS[model][0]}", "OPENROUTER_API_KEY", OPENROUTER_URL
+    return ("groq", "GROQ_API_KEY", GROQ_URL) if model.startswith("openai/") else ("openai", "OPENAI_API_KEY", None)
+
+
 def client(model):
-    name, url = ("GROQ_API_KEY", GROQ_URL) if model.startswith("openai/") else ("OPENAI_API_KEY", None)
+    _, name, url = provider(model)
     if name not in _clients:
         load_env()
         if not os.environ.get(name):
@@ -66,15 +83,24 @@ def cost_of(model, usage):
 
 
 def call(model, messages, schema, *, effort, max_tokens, timeout, purpose):
+    form = {"type": "json_schema", "json_schema": {"name": "reply", "strict": True, "schema": schema}}
+    extra = {"extra_body": {"prompt_cache_options": {"mode": "explicit"}}} if model in NO_CACHE_WRITES else {}
+    if model in HOSTS:
+        extra = {"extra_body": {"provider": {"only": [HOSTS[model][0]], "allow_fallbacks": False}},
+                 "extra_headers": {"X-OpenRouter-Metadata": "enabled"}}
+        # shortcut: this host ignores a strict schema, so the prompt states it. Use the strict form on a host that has it.
+        form = {"type": "json_object"}
+        rule = f"\n\nReply with one JSON object that matches this JSON schema, and nothing else:\n{json.dumps(schema)}"
+        messages = [messages[0] | {"content": messages[0]["content"] + rule}, *messages[1:]]
     started = time.perf_counter()
     response = client(model).chat.completions.create(
-        model=model,
+        model=model.removeprefix("openrouter/"),
         messages=messages,
         reasoning_effort=effort,
         max_completion_tokens=max_tokens,
         timeout=timeout,
-        response_format={"type": "json_schema", "json_schema": {"name": "reply", "strict": True, "schema": schema}},
-        extra_body={"prompt_cache_options": {"mode": "explicit"}} if model in NO_CACHE_WRITES else None,
+        response_format=form,
+        **extra,
     )
     ms = (time.perf_counter() - started) * 1000
     u = response.usage
@@ -88,7 +114,13 @@ def call(model, messages, schema, *, effort, max_tokens, timeout, purpose):
     }
     cost = cost_of(model, usage)
     record(purpose, response.model, usage, cost)
-    return Reply(response.choices[0].message.content or "", response.model, usage, cost, ms)
+    host = ""
+    if model in HOSTS:
+        routing = getattr(response, "openrouter_metadata", None) or {}
+        host = ", ".join(e["provider"] for e in routing.get("endpoints", {}).get("available", []) if e["selected"])
+        if host != HOSTS[model][1]:
+            raise WrongHost(f"{model} is locked to {HOSTS[model][1]}, but the reply came from {host or 'an unnamed host'}")
+    return Reply(response.choices[0].message.content or "", response.model, usage, cost, ms, host)
 
 
 def record(purpose, model, usage, cost):

@@ -221,7 +221,7 @@ def explain(e, model, search):
     try:
         models.client(model)
     except RuntimeError:
-        name = "GROQ_API_KEY" if model.startswith("openai/") else "OPENAI_API_KEY"
+        name = models.provider(model)[1]
         return Problem("key", f"{name} is not set.",
                        "Add it to the .env file in the project folder, restart ./ui, then send the question again.", 503)
     if search and not DB.exists():

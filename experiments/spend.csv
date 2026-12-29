@@ -3329,3 +3329,6 @@ at,purpose,model,input,cached,cache_write,output,reasoning,cost_usd
 2026-12-29T17:55:03+00:00,embed-query,text-embedding-3-small,5,0,0,0,0,0.000000
 2026-12-29T17:55:11+00:00,embed-query,text-embedding-3-small,5,0,0,0,0,0.000000
 2026-12-29T17:55:12+00:00,embed-query,text-embedding-3-small,5,0,0,0,0,0.000000
+2026-12-29T18:07:29+00:00,ui,gpt-6-luna,3635,0,0,55,0,0.000391
+2026-12-29T18:14:52+00:00,ui,gpt-6-luna,5431,0,0,486,135,0.000786
+2026-12-29T18:27:35+00:00,openrouter-check,google/gemma-4-26b-a4b-it:free,141,0,0,20,0,0.000000

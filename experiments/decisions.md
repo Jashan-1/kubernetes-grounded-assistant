@@ -417,3 +417,32 @@ without disk. Nothing has been rented.
 - **Models for one 24 GB GPU**, with file sizes from Hugging Face: gpt-oss-20b (13.8 GB) and Gemma 4 26B A4B in 4-bit (16.4 to
   18.8 GB) fit with room for several requests. Qwen3.8-27B (23.4 GB), Nemotron 3.5 Lightning (21.6 GB) and Inkling 2 Mini
   (20.2 GB) leave too little room. Qwen4-35B-A3B has 57 billion parameters in its files, about 28 GB at 4 bits.
+
+### OpenRouter instead of a DeepInfra key (checked 2026-12-29, before any run)
+
+- **Lock.** Each OpenRouter model has one named host in `src/kdocs/models.py`, sent as `provider.only` with
+  `allow_fallbacks: false`. The reply must name that host, or the run stops. The host is saved with every request in the run
+  file. Tested live: asking for a host that does not serve the model returned an error and did not move to another host.
+- **Fee.** Token prices are the host's own. Buying credit by card costs 5.5%, at least $0.80, so $5 of credit costs $5.80.
+- **Our key** has a $0 limit and the account has no credit, so it can call only free models: 20 requests a minute and 50 a
+  day, or 1,000 a day once $10 of credit has been bought.
+- **What is free.** No gpt-oss model is free, and DeepInfra serves nothing we need for free. So F and P2-11 cannot run on
+  free models. Gemma 4 26B A4B is free on one host, Google AI Studio.
+- **That free host:** its precision is not stated. OpenRouter lists it as keeping prompts 55 days and not training on them, but
+  Google's own terms for unpaid use say prompts may improve its products and be read by people. It ignores a strict JSON
+  schema, so the schema is written into the instructions and only plain JSON mode is on.
+- **It mostly refuses.** 14 tiny setup requests locked to it, none of them a test question: 3 answered, 11 refused because the
+  free pool shared by all users was full. Cost $0.
+- A free price is not a price for a million questions a month. Cost is always worked out from a paid host's price, and speed
+  on a free host is not used.
+
+DeepInfra through OpenRouter: gpt-oss-120b $0.037 / $0.17 (bf16), gpt-oss-20b $0.03 / $0.14 (bf16), Gemma 4 26B A4B $0.07 /
+$0.34 (fp8). OpenRouter lists DeepInfra as zero retention and no training. Expected cost per question with token counts from
+our earlier runs, without the fee. The target is 20% of Part 1:
+
+| DeepInfra | 16 chunks | 4 chunks |
+|---|---|---|
+| gpt-oss-120b, medium effort | 46% | 24% |
+| gpt-oss-120b, low effort | not estimated | 19% |
+| gpt-oss-20b, medium effort | 38% | 21% |
+| Gemma 4 26B A4B, assuming answers as long as Luna's | 71% | 31% |
