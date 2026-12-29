@@ -1,15 +1,16 @@
-"""The retrieval metrics, on hand-made rankings. Needs numpy (the dense group)."""
+"""The retrieval metrics, on hand-made rankings."""
 
+import numpy as np
 import pytest
 
-np = pytest.importorskip("numpy")
-from kdocs.retrieval import fuse, score, shorten  # noqa: E402
+from kdocs.dense import fuse, shorten
+from kdocs.retrieval import score
 
 
 def test_score_counts_facts_and_versions():
     facts = {1: {("1.36", 7), ("1.36", 8)}, 2: {("1.38", 7)}}  # fact 1 has two places, either is enough
     got = score(facts, {"1.36": [1, 8], "1.38": [1, 2, 3, 4, 5, 7]})
-    assert got == {"recall_5": 0.5, "recall_10": 1.0, "mrr_10": pytest.approx((1 / 2 + 1 / 6) / 2), "missed": []}
+    assert got == {"recall_5": 0.5, "recall_8": 1.0, "recall_10": 1.0, "mrr_10": pytest.approx((1 / 2 + 1 / 6) / 2), "missed": []}
     # chunk 7 found for 1.36 is not evidence for 1.38
     assert score(facts, {"1.36": [7]})["missed"] == [2]
 

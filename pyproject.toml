@@ -4,17 +4,25 @@ version = "0.1.0"
 description = "Kubernetes docs assistant that answers with exact, verified quotes"
 requires-python = ">=3.12"
 dependencies = [
+    "numpy>=2.6.0",
     "openai>=3.76.1",
     "pydantic>=2.14.4",
+    "sentence-transformers>=6.3.0",
+    "torch>=2.16.0",
 ]
 
 [dependency-groups]
-dense = [
-    "numpy>=2.6.0",
-    "sentence-transformers>=6.3.0",
-]
 dev = ["pytest"]
 
 [build-system]
 requires = ["uv_build"]
 build-backend = "uv_build"
+
+# On Linux the default torch brings several GB of GPU libraries that this project does not need
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true

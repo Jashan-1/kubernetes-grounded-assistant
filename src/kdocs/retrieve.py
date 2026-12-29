@@ -72,9 +72,12 @@ def linked(db, chunk_ids, version):
     return [c for c in dict.fromkeys(found) if c not in chunk_ids][:MAX_LINKED]
 
 
-def search(db, question, version, k):
-    """Chunk ids for one version: the k best matches, then the files they point to."""
-    ids = [cid for cid, _ in bm25(db, question, version, k)]
+def search(db, question, version, k, find=None):
+    """Chunk ids for one version: the k best matches, then the files they point to.
+
+    find(question, version, k) ranks the chunks, by default with BM25.
+    """
+    ids = find(question, version, k) if find else [cid for cid, _ in bm25(db, question, version, k)]
     return ids + linked(db, ids, version)
 
 
@@ -93,9 +96,9 @@ def same_section(db, cid, version, other):
     return there[min(here.index(cid), len(there) - 1)] if there else None
 
 
-def search_all(db, question, versions, k):
+def search_all(db, question, versions, k, find=None):
     """{version: chunk ids}. For a comparison, each version also gets the sections the others found first."""
-    found = {v: search(db, question, v, k) for v in versions}
+    found = {v: search(db, question, v, k, find) for v in versions}
     if len(versions) == 1:
         return found
     result = {v: list(ids) for v, ids in found.items()}

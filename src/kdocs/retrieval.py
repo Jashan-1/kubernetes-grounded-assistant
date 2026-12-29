@@ -1,11 +1,11 @@
-"""Retrieval experiments R0 to R4 on a question file. No LLM calls, so they are free.
+"""Retrieval experiments R0 to R6 on a question file. No LLM calls, so they are free.
 
-    uv run --group dense python -m kdocs.retrieval --embed          # once, builds data/index/dense.npz
-    uv run --group dense python -m kdocs.retrieval R0 R1 R2 R3 R4
+    uv run python -m kdocs.retrieval R0 R1 R2 R3 R4
 
-The metrics are defined in experiments/decisions.md. dense.npz must be rebuilt whenever the index is.
+The metrics are defined in experiments/decisions.md.
 """
 
+import hashlib
 import json
 import sqlite3
 import statistics
@@ -14,53 +14,30 @@ import time
 from collections import defaultdict
 from datetime import datetime, timezone
 
-import numpy as np
-
 from kdocs.answer import raw_file
-from kdocs.check_questions import load
+from kdocs.check_questions import load as load_questions
+from kdocs.dense import MODEL, Dense, Reranker, encoder, hybrid
 from kdocs.evaluate import RUNS, commit, percentile, save_row
 from kdocs.ingest import FLAG_DEFINITION, ROOT, identifiers
-from kdocs.retrieve import bm25, connect
+from kdocs.retrieve import bm25, connect, load, search_all
 from kdocs.versions import resolve
 
-MODEL, REVISION = "Qwen/Qwen3-Embedding-0.6B", "97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3"
-DENSE = ROOT / "data/index/dense.npz"
 QUESTIONS = ROOT / "evaluations/dev.jsonl"
 TOP = 10
-DEPTH, RRF = 50, 60  # chunks taken from each search before fusing, and the usual RRF constant
+METRICS = ("recall_5", "recall_8", "recall_10", "mrr_10", "received")
+CHUNKS, CHUNKS_MULTI = 8, 4  # what the assistant gives the model, for one version and per version for several
+RERANK = 30
 SETUPS = {
     "R0": "BM25 only",
     "R1": "Dense only, 512 dimensions",
     "R2": "BM25 + dense (512) with RRF",
     "R3": "BM25 without page title and headings, compared with R0",
     "R4": "Dense only, 1,024 dimensions, compared with R1",
+    "R5": "Hybrid, top 30 reranked by ms-marco-MiniLM-L6-v2 on CPU, compared with R2",
+    "R6": "Hybrid, top 30 reranked by Qwen3-Reranker-0.6B, compared with R2",
 }
-
-
-def encoder():
-    import torch
-    from sentence_transformers import SentenceTransformer
-
-    device = "mps" if torch.backends.mps.is_available() else "cpu"
-    return SentenceTransformer(MODEL, revision=REVISION, device=device, model_kwargs={"dtype": torch.float16},
-                               processor_kwargs={"padding_side": "left"})
-
-
-def embed():
-    """One 1,024-dimension vector per unique chunk, from the same title, headings and body that BM25 sees."""
-    rows = connect().execute("SELECT id, context || char(10) || search_text FROM chunks ORDER BY id").fetchall()
-    started = time.perf_counter()
-    vectors = encoder().encode([t for _, t in rows], batch_size=4, show_progress_bar=True).astype(np.float32)
-    if not np.isfinite(vectors).all():
-        sys.exit("some vectors are not finite, not saved")
-    np.savez(DENSE, ids=np.array([i for i, _ in rows]), vectors=vectors)
-    print(f"{len(rows)} chunks in {time.perf_counter() - started:.0f} s", file=sys.stderr)
-
-
-def shorten(vectors, size):
-    """Cut to the first dimensions, then normalise again, as the model card asks."""
-    cut = vectors[..., :size]
-    return cut / np.linalg.norm(cut, axis=-1, keepdims=True)
+RERANKERS = {"R5": ("cross-encoder/ms-marco-MiniLM-L6-v2", "233902d25c440f23af6f7d6e94d2946bac0bee0a"),
+             "R6": ("Qwen/Qwen3-Reranker-0.6B", "e61197ed45024b0ed8a2d74b80b4d909f1255473")}
 
 
 def without_headings(db):
@@ -73,34 +50,6 @@ def without_headings(db):
     plain.executemany("INSERT INTO occurrences VALUES (?, ?)", db.execute("SELECT chunk_id, version FROM occurrences"))
     plain.execute("CREATE INDEX occ ON occurrences(version, chunk_id)")
     return plain
-
-
-class Dense:
-    def __init__(self, db, model):
-        data = np.load(DENSE)
-        self.model, self.ids = model, data["ids"]
-        chunks = [i for (i,) in db.execute("SELECT id FROM chunks ORDER BY id")]
-        if chunks != self.ids.tolist():
-            sys.exit("dense.npz does not match the index, run --embed again")
-        self.vectors = {d: shorten(data["vectors"], d) for d in (512, 1024)}
-        self.rows = {}  # version -> real row numbers, so the version filter comes before ranking
-        for (v,) in db.execute("SELECT version FROM versions"):
-            of_v = [c for (c,) in db.execute("SELECT DISTINCT chunk_id FROM occurrences WHERE version = ?", (v,))]
-            self.rows[v] = np.flatnonzero(np.isin(self.ids, of_v))
-
-    def search(self, question, version, k, size):
-        q = shorten(self.model.encode(question, prompt_name="query").astype(np.float32), size)
-        rows = self.rows[version]
-        scores = self.vectors[size][rows] @ q
-        return self.ids[rows[np.argsort(-scores, kind="stable")[:k]]].tolist()
-
-
-def fuse(*rankings):
-    score = defaultdict(float)
-    for ranking in rankings:
-        for rank, cid in enumerate(ranking, 1):
-            score[cid] += 1 / (RRF + rank)
-    return sorted(score, key=score.get, reverse=True)  # ties keep BM25's order
 
 
 def gold_chunks(db, question):
@@ -116,7 +65,7 @@ def gold_chunks(db, question):
 
 
 def score(facts, ranked):
-    """ranked is {version: chunk ids}. Returns recall at 5 and 10, the reciprocal rank and the missed facts."""
+    """ranked is {version: chunk ids}. Returns recall at 5, 8 and 10, the reciprocal rank and the missed facts."""
     def found(k):
         return {f for f, places in facts.items() if any(c in ranked.get(v, [])[:k] for v, c in places)}
 
@@ -124,19 +73,27 @@ def score(facts, ranked):
     for version in {v for places in facts.values() for v, _ in places}:
         gold = {c for places in facts.values() for v, c in places if v == version}
         ranks.append(next((1 / n for n, c in enumerate(ranked.get(version, [])[:TOP], 1) if c in gold), 0))
-    return {"recall_5": len(found(5)) / len(facts), "recall_10": len(found(10)) / len(facts),
-            "mrr_10": statistics.mean(ranks), "missed": sorted(facts.keys() - found(10))}
+    return {"recall_5": len(found(5)) / len(facts), "recall_8": len(found(8)) / len(facts),
+            "recall_10": len(found(10)) / len(facts), "mrr_10": statistics.mean(ranks), "missed": sorted(facts.keys() - found(10))}
+
+
+def received(db, question, ranked, facts):
+    """Share of facts in what the model is really given: fewer chunks, plus linked files and matching sections."""
+    k = CHUNKS if len(ranked) == 1 else CHUNKS_MULTI
+    chunks = load(db, search_all(db, question, list(ranked), k, lambda q, v, k: ranked[v][:k]))
+    given = {(v, c.id) for c in chunks for v in c.places}
+    return sum(bool(places & given) for places in facts.values()) / len(facts)
 
 
 def summary(results):
-    return {m: statistics.mean(r[m] for r in results) for m in ("recall_5", "recall_10", "mrr_10")}
+    return {m: statistics.mean(r[m] for r in results) for m in METRICS}
 
 
-def run(setup, db, search, questions, facts):
+def run(setup, db, search, questions, facts, reranker=None):
     now = datetime.now(timezone.utc)
     run_id = f"{now:%m%d-%H%M%S}-{setup}"
     row = {"run_id": run_id, "started_at": now.isoformat(timespec="seconds"), "git_commit": commit(), "status": "started",
-           "what_changed": f"{setup}: {SETUPS[setup]}", "config": setup, "model": MODEL if setup in ("R1", "R2", "R4") else "none",
+           "what_changed": f"{setup}: {SETUPS[setup]}", "config": setup, "model": RERANKERS.get(setup, (MODEL if setup in ("R1", "R2", "R4") else "none",))[0],
            "provider": "local", "questions": len(questions), "input_tokens": 0, "output_tokens": 0,
            "cost_per_question": 0, "run_cost": 0}
     save_row(row)
@@ -147,14 +104,22 @@ def run(setup, db, search, questions, facts):
             started = time.perf_counter()
             ranked = {v: search(q["question"], v)[:TOP] for v in resolve(q["question"]).versions}
             ms = (time.perf_counter() - started) * 1000
-            results.append({"id": q["id"], "category": q["category"], **score(facts[q["id"]], ranked), "ms": ms, "ranked": ranked})
+            results.append({"id": q["id"], "category": q["category"], **score(facts[q["id"]], ranked),
+                            "received": received(db, q["question"], ranked, facts[q["id"]]), "ms": ms,
+                            "rerank_ms": reranker.ms if reranker else 0, "ranked": ranked})
         RUNS.mkdir(parents=True, exist_ok=True)
         with (RUNS / f"{run_id}.jsonl").open("w") as f:
             f.writelines(json.dumps(r) + "\n" for r in results)
         s, times = summary(results), [r["ms"] for r in results]
         row |= {"status": "finished", "recall_at_5": f"{s['recall_5']:.4f}", "failures": 0,
                 "p50_ms": round(statistics.median(times), 1), "p95_ms": round(percentile(times, 95), 1),
-                "notes": f"retrieval only, times are search time. Recall@10 {s['recall_10']:.4f}, MRR@10 {s['mrr_10']:.4f}"}
+                "notes": f"retrieval only, times are search time. Recall@8 {s['recall_8']:.4f}, Recall@10 {s['recall_10']:.4f}, "
+                         f"MRR@10 {s['mrr_10']:.4f}. Separate figure: received recall {s['received']:.4f}. "
+                         f"Gold {hashlib.sha256(QUESTIONS.read_bytes()).hexdigest()[:8]}"}
+        if reranker:
+            added = [r["rerank_ms"] for r in results]
+            row["notes"] += (f". Reranking added p50 {statistics.median(added):.0f} ms, p95 {percentile(added, 95):.0f} ms "
+                             f"on {reranker.model.device}")
     except BaseException as e:
         row |= {"status": "crashed", "notes": f"{type(e).__name__}: {e}"}
         raise
@@ -164,7 +129,7 @@ def run(setup, db, search, questions, facts):
 
 
 def table(runs):
-    for metric in ("recall_5", "recall_10", "mrr_10"):
+    for metric in METRICS:
         print(f"\n{metric:15}{'n':>4}" + "".join(f"{s:>8}" for s in runs))
         for cat in ["all", *dict.fromkeys(r["category"] for r in next(iter(runs.values())))]:
             groups = [[r for r in rs if cat in ("all", r["category"])] for rs in runs.values()]
@@ -176,25 +141,30 @@ def table(runs):
         print("  some facts missed:", [r["id"] for r in rs if 0 < r["recall_10"] < 1])
 
 
-def main(setups):
+def main(setups, device="cpu"):
     db = connect()
-    questions = [q for q in load(QUESTIONS) if q["answerable"]]
+    questions = [q for q in load_questions(QUESTIONS) if q["answerable"]]
     facts = {q["id"]: gold_chunks(db, q) for q in questions}
     lost = [q["id"] for q in questions if {g["fact"] for g in q["gold"]} != facts[q["id"]].keys()]
     if lost:
         sys.exit(f"gold text is not inside one chunk: {lost}")
-    dense = Dense(db, encoder()) if {"R1", "R2", "R4"} & set(setups) else None
+    dense = Dense(db, encoder(), (512, 1024)) if set(setups) - {"R0", "R3"} else None
     plain = without_headings(db) if "R3" in setups else None
+    rerankers = {s: Reranker(*RERANKERS[s], device) for s in setups if s in RERANKERS}
     keyword = lambda source, q, v, k: [c for c, _ in bm25(source, q, v, k)]
+    reranked = lambda s: lambda q, v: rerankers[s].order(db, q, hybrid(db, dense, q, v)[:RERANK])
     searches = {
         "R0": lambda q, v: keyword(db, q, v, TOP),
         "R1": lambda q, v: dense.search(q, v, TOP, 512),
-        "R2": lambda q, v: fuse(keyword(db, q, v, DEPTH), dense.search(q, v, DEPTH, 512)),
+        "R2": lambda q, v: hybrid(db, dense, q, v),
         "R3": lambda q, v: keyword(plain, q, v, TOP),
         "R4": lambda q, v: dense.search(q, v, TOP, 1024),
+        "R5": reranked("R5"),
+        "R6": reranked("R6"),
     }
-    table({s: run(s, db, searches[s], questions, facts) for s in setups})
+    table({s: run(s, db, searches[s], questions, facts, rerankers.get(s)) for s in setups})
 
 
 if __name__ == "__main__":
-    embed() if sys.argv[1:] == ["--embed"] else main(sys.argv[1:])
+    # "--gpu" is only for finishing a reranker that is already too slow on CPU
+    main([a for a in sys.argv[1:] if a != "--gpu"], "mps" if "--gpu" in sys.argv else "cpu")
