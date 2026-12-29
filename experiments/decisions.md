@@ -143,3 +143,25 @@ judge (gpt-6.1-terra, prompt j1) and are **not yet compared with hand grades**.
 - The models got different grades on 14 questions, 7 in favour of each.
 - One run each, so the noise between runs is not measured. A gap of 1 question is no evidence that either is better.
 - Part 1 is not frozen yet.
+
+**Decision:** Luna is the Part 1 model, under the committed rule. Part 1 is not frozen yet. Three more runs come first.
+
+## Rules for the last three Part 1 runs (2026-12-29, committed before any of them ran)
+
+All use the 70 development questions, Luna, hybrid search and the same judge. One change at a time. No other change to
+search, prompt or model, and no fixes for single questions.
+
+- **P1-A: Luna again, exactly as it is** (`configs/draft.toml`). This measures the noise between runs. We report how many
+  questions change their correctness grade and how many change their support grade. A change can come from the answer or
+  from the judge. This run and `1229-155054-draft` are the two baseline runs.
+- **P1-B: one general prompt change** (prompt v5, `configs/p1b.toml`). Every command, field name, default value and
+  version claim must be backed by a selected evidence ID, or be left out. Kept only if fully supported answers rise by at
+  least 5 **and** correct answers do not fall by more than 2, both against the average of the two baseline runs.
+- **P1-C: 16 chunks instead of 8**, on the best version so far. Questions about several versions go from 4 to 8 chunks per
+  version, so both kinds double. Kept only if correct answers rise by at least 4. It is compared with the P1-B run if
+  P1-B is kept, and otherwise with the average of the two baseline runs.
+- **The reason for P1-C is quality only.** It is not there to make the Part 2 cost target easier. More chunks make Part 1
+  cost more, which does make "one fifth of Part 1" easier to reach, so this must be said openly. If P1-C does not earn
+  its 4 answers, it is dropped, whatever it does to the cost.
+- P1-A and P1-B take turns on each question, so a slow network period affects both. P1-C runs after them, because it
+  depends on the result of P1-B.
