@@ -391,6 +391,29 @@ its first ranked question, middle of 5, with files already in the disk cache.
 
 **F. DeepInfra speed test: not run.** There is no key for it in `.env`.
 
-**What the prices allow.** The cost target is $0.0001137 per question. Luna's average P2-6 answer of 117 output tokens costs
-$0.0000585, which leaves about 550 input tokens. The instructions alone are 422. So Luna cannot reach the target with
-useful excerpts, whatever the search does.
+**What the prices allow (corrected).** The cost target is $0.0001137 per question. **Luna cannot reach it at per-token
+prices:** its average P2-6 answer of 117 output tokens costs $0.0000585, which leaves about 550 input tokens, and the
+instructions alone are 422. This says nothing about self-hosting. A rented GPU has a fixed hourly price, so its cost per
+question depends on traffic and needs its own calculation, below.
+
+### Self-hosting: cost before any test (2026-12-29)
+
+One million questions a month is the volume in the task. It is 0.38 per second on average. At that volume Part 1 costs $569
+a month and the target is $114. Monthly cost is the hourly price x 730. Prices are from RunPod's catalog on 2026-12-29,
+without disk. Nothing has been rented.
+
+| One 24 GB GPU | Per hour | Per month | Share of Part 1 | With a second as backup | Questions a month to hit the target |
+|---|---|---|---|---|---|
+| RTX A5000, community | $0.16 | $117 | 21% | $234 | 1.0 million |
+| RTX 3090, community | $0.22 | $161 | 28% | $321 | 1.4 million |
+| RTX A5000, secure | $0.27 | $197 | 35% | $394 | 1.7 million |
+| RTX 4090, community | $0.34 | $248 | 44% | $496 | 2.2 million |
+| RTX PRO 4000, secure | $0.57 | $416 | 73% | $832 | 3.7 million |
+| RTX 4090, secure | $0.89 | $650 | 114% | $1,299 | 5.7 million |
+
+- At one million a month no 24 GB GPU meets the cost target, whatever the model or its speed. The nearest misses by $3 and
+  has no backup. Only the RTX 4090 and RTX PRO 4000 had stock when checked, and it was low.
+- The last column holds only if one GPU can carry that traffic at its peak. That is not measured.
+- **Models for one 24 GB GPU**, with file sizes from Hugging Face: gpt-oss-20b (13.8 GB) and Gemma 4 26B A4B in 4-bit (16.4 to
+  18.8 GB) fit with room for several requests. Qwen3.8-27B (23.4 GB), Nemotron 3.5 Lightning (21.6 GB) and Inkling 2 Mini
+  (20.2 GB) leave too little room. Qwen4-35B-A3B has 57 billion parameters in its files, about 28 GB at 4 bits.
