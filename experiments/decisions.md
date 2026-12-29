@@ -262,3 +262,11 @@ Quality lines against Part 1: 56 correct, 48 supported. Targets: $0.0001137 per 
 - **P2-3, shorter answers: the setting is kept, the version is below the line.** 53 correct, 36 supported, 2 wrong
   refusals, $0.001935, p95 1,795 ms. Against P2-1 that is +2 and -1, slightly cheaper and faster. The visible answers got
   shorter, but 300 of the 404 output tokens per question are reasoning, so the saving is small.
+- **P2-4, fewer chunks: 4 chunks are kept as a setting, both versions are below the line.** With 8 chunks: 49 correct, 35
+  supported, 1 wrong refusal, p95 1,392 ms. With 4 chunks: 49 correct, 42 supported, 2 wrong refusals, 7 wrong
+  answers, p95 1,361 ms. Both hold against P2-1 (48 and 34 needed).
+- **The logged Groq cost of P2-4 is too low.** Groq discounts input it has seen shortly before. The first chunks of each
+  prompt were the same as in P2-3 minutes earlier, because we ask the same 70 questions again and again. Real users
+  would not get that discount. So Groq versions are compared at the price without any caching: $0.001296 with 8 chunks
+  (logged: $0.001058) and $0.000921 with 4 chunks (logged: $0.000747). For P2-1 to P2-3 it is $0.002013, $0.001853
+  and $0.002012. Luna runs have no caching at all.
