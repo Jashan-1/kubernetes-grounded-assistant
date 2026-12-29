@@ -18,22 +18,24 @@ git clone https://github.com/Jashan-1/kubernetes-grounded-assistant.git
 cd kubernetes-grounded-assistant
 cp .env.example .env                # then put your own key in OPENAI_API_KEY
 uv run python -m kdocs.ingest       # downloads the docs at the pinned commits (about 290 MB) and builds the index (about 100 MB)
-uv run python -m kdocs.dense        # embeds every chunk: 22 minutes on an M3 Pro GPU, not measured on CPU
+uv run python -m kdocs.dense        # downloads the embedding model and embeds every chunk: 26 minutes on an M3 Pro GPU, not measured on CPU
 ./ask "How do readiness probes work in 1.36?"
 ```
 
 Run the two build steps once, in this order. `./ask` works from any folder, for example `/path/to/kubernetes-grounded-assistant/ask "..."`.
 Put the question in quotes. `./ask --config part1 "..."` runs Part 1 instead.
 
-A ready-made index, so the two build steps can be skipped, is not published yet.
+A ready-made index, so the two build steps can be skipped, is not published yet. A rebuilt index has exactly the same text, but its vectors
+differ very slightly. In the test, 67 of 68 development questions got the same pieces of text as with the author's index.
 
-What it needs, measured from a fresh clone with empty caches on an Apple M3 Pro (2026-12-29). The index has grown since, so
-its size is from 2026-12-30. The fresh-clone test has not been repeated on the final version yet.
+What it needs, measured from a fresh clone with empty caches on an Apple M3 Pro. Install times and sizes are from 2026-12-30, memory
+and search times from 2026-12-29.
 
 | | |
 |---|---|
-| Python packages | 220 MB download on a Mac, 333 MB on Linux (from the lock file, not installed there). About 860 MB on disk |
-| Embedding model | 1.2 GB, downloaded once by the first question. Took 4 minutes in this test |
+| Python packages | 220 MB download on a Mac, 333 MB on Linux (from the lock file, not installed there). About 950 MB on disk |
+| Whole install | 31 minutes: 5 for the docs and the index, 26 for the embedding model and the vectors |
+| Embedding model | 1.2 GB, downloaded once by the second build step |
 | Index | 99 MB, plus 79 MB of vectors |
 | Memory | Up to 2.9 GB with the Mac GPU, 4.1 GB on CPU |
 | One `./ask` from a cold start | 6 to 8 seconds, including the model call |

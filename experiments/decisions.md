@@ -781,3 +781,10 @@ Two bugs were fixed, and one limit was added. No prompt, search or model setting
 - A version written in Hindi digits was ignored, and the answer was for 1.38. It now counts.
 - A question over 20,000 characters is refused with an error, because longer ones were not measured.
 Not changed: a question in Hindi about readiness probes in 1.36 was declined, although the docs answer it. That is search or model quality, not a crash.
+
+**Fresh clone, before freezing (2026-12-30).** New folder, empty home folder and caches, only the README's steps, `./ask` run from another folder. It was cloned
+from the local copy, because nothing is pushed yet.
+- It works: 5 minutes for the docs and the index, 26 for the embedding model and the vectors, and a correct JSON answer in 8 seconds.
+- The rebuilt text index is identical to the author's. The vectors are not: 6 of the 68 questions that need a search got their text in another order or, for d20,
+  another piece of text. So a rebuilt copy can give a slightly different answer. The published index must be the author's own.
+- One bug was found and fixed: `uv run pytest` also collected the experiment scripts and stopped. It now collects only `tests/`.
