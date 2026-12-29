@@ -1,0 +1,119 @@
+"""Checks on the built index. Run `uv run python -m kdocs.ingest` first."""
+
+import json
+import random
+import zlib
+
+import pytest
+
+from kdocs.ingest import MANIFEST, VERSIONS, read_blobs, sentences, units
+from kdocs.retrieve import bm25, connect
+
+
+@pytest.fixture(scope="module")
+def db():
+    return connect()
+
+
+def texts(db, question, version, k=10):
+    return [
+        db.execute("SELECT search_text FROM chunks WHERE id = ?", (cid,)).fetchone()[0]
+        for cid, _ in bm25(db, question, version, k)
+    ]
+
+
+def files(db, question, version, k=10):
+    return [
+        row[0]
+        for cid, _ in bm25(db, question, version, k)
+        for row in db.execute("SELECT file FROM occurrences WHERE chunk_id = ? AND version = ?", (cid, version))
+    ]
+
+
+@pytest.mark.parametrize("version", VERSIONS)
+def test_stored_positions_match_git(db, version):
+    """500 random evidence units: our stored bytes equal the bytes in git at the pinned commit."""
+    commit = json.loads(MANIFEST.read_text())[version]["commit"]
+    rows = db.execute(
+        "SELECT o.file, o.sha, o.start + s.start, o.start + s.end, s.kind, s.text FROM occurrences o "
+        "JOIN sentences s USING (chunk_id) WHERE o.version = ? AND s.kind NOT IN ('heading', 'context')",
+        (version,),
+    ).fetchall()
+    sample = random.Random(0).sample(rows, 500)
+    in_git = read_blobs({f"{commit}:{r[0]}" for r in sample})
+    for file, sha, start, end, kind, text in sample:
+        ours = zlib.decompress(db.execute("SELECT content FROM files WHERE sha = ?", (sha,)).fetchone()[0])
+        quote = in_git[f"{commit}:{file}"][start:end]
+        assert ours[start:end] == quote
+        assert quote.decode() == quote.decode().strip() != ""
+        if kind == "code":  # code is barely cleaned, so the text must be the quote itself
+            assert text.split()[0] in quote.decode()
+
+
+def test_no_unit_starts_or_ends_inside_a_character(db):
+    """All units from files with non-ASCII text decode cleanly."""
+    checked = 0
+    for sha, blob in db.execute("SELECT sha, content FROM files").fetchall():
+        raw = zlib.decompress(blob)
+        if raw.isascii():
+            continue
+        for start, end in db.execute(
+            "SELECT o.start + s.start, o.start + s.end FROM occurrences o JOIN sentences s USING (chunk_id) "
+            "WHERE o.sha = ?", (sha,)
+        ):
+            raw[start:end].decode()
+            checked += 1
+    assert checked > 1000
+
+
+@pytest.mark.parametrize("q", ["--anonymous-auth", '"', "*", "AND", "", "a:b", "NEAR(x y)", "it's (", "日本", "\x00", "^x -y"])
+def test_odd_questions_do_not_crash(db, q):
+    bm25(db, q, "1.38")
+
+
+def test_camel_case(db):
+    hits = db.execute(
+        "SELECT rowid FROM fts WHERE fts MATCH 'identifiers : readiness' AND rowid IN "
+        "(SELECT id FROM chunks WHERE search_text LIKE '%readinessProbe%') LIMIT 1").fetchall()
+    assert hits
+    assert any("readinessProbe" in t for t in texts(db, "readiness", "1.38"))
+
+
+def test_flag_and_description_stay_together(db):
+    for version in VERSIONS:
+        text = db.execute(
+            "SELECT s.text FROM occurrences o JOIN sentences s USING (chunk_id) WHERE o.version = ? AND "
+            "o.file LIKE '%/kube-apiserver.md' AND s.text LIKE '--anonymous-auth %'", (version,)
+        ).fetchone()[0]
+        assert "Enables anonymous requests" in text
+        assert any(f.endswith("/kube-apiserver.md") for f in files(db, "kube-apiserver --anonymous-auth", version))
+
+
+def test_results_belong_to_the_version(db):
+    for version in VERSIONS:
+        ids = [cid for cid, _ in bm25(db, "pod resource limits", version, 50)]
+        assert len(ids) == 50
+        for cid in ids:
+            assert db.execute("SELECT 1 FROM occurrences WHERE chunk_id = ? AND version = ?", (cid, version)).fetchone()
+
+
+def test_feature_gate_stage_and_yaml_example_are_found(db):
+    gate = texts(db, "CPUManagerPolicyOptions feature gate stable", "1.36", 3)
+    assert any("stage: stable" in t and 'fromVersion: "1.33"' in t for t in gate)
+    # the page that shows the example ranks first and names the file, and the file itself is searchable
+    assert "Example file: debug/termination.yaml" in "".join(texts(db, "pod termination message yaml", "1.38", 3))
+    assert any(f.endswith("examples/debug/termination.yaml") for f in files(db, "debug/termination.yaml", "1.38"))
+
+
+def test_sentence_splitting():
+    raw = "Use a tool, e.g. Helm. See `a. B` and {{< x text=\"Hi. You\" >}} now. Naïve café? Yes.".encode()
+    assert [raw[a:b].decode().strip() for a, b in sentences(raw, 0, len(raw))] == [
+        "Use a tool, e.g. Helm.", "See `a. B` and {{< x text=\"Hi. You\" >}} now.", "Naïve café?", "Yes."]
+
+
+def test_version_tags_render_per_version_but_the_quote_stays_raw():
+    raw = b"Kubernetes {{< skew currentVersion >}} needs\nthis <node-name> and `<node-name>`."
+    for version in ("1.35", "1.38"):
+        (u,) = units(raw, version, {})
+        assert u.text == f"Kubernetes {version} needs this and `<node-name>`."
+        assert raw[u.start : u.end] == raw

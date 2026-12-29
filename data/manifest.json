@@ -1,0 +1,22 @@
+{
+  "1.35": {
+    "ref": "release-1.35",
+    "commit": "6c86b2a747d46c2d036fae011b0c7402a2133196",
+    "pinned_on": "2026-12-29"
+  },
+  "1.36": {
+    "ref": "release-1.36",
+    "commit": "48085192be509fff40d1372c2e228e221af55448",
+    "pinned_on": "2026-12-29"
+  },
+  "1.37": {
+    "ref": "release-1.37",
+    "commit": "d443828423edf828d2ce50f05c2d394357c99bf9",
+    "pinned_on": "2026-12-29"
+  },
+  "1.38": {
+    "ref": "main",
+    "commit": "71fe631b67cfac9e7ee9bf9ba779a79c585faa38",
+    "pinned_on": "2026-12-29"
+  }
+}

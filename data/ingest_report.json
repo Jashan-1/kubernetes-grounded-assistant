@@ -1,0 +1,105 @@
+{
+  "versions": {
+    "1.35": {
+      "files_indexed": 1982,
+      "files_left_out": {
+        "OWNERS": 2,
+        "png": 11,
+        "svg": 47,
+        "json": 1,
+        "html": 6,
+        "py": 1
+      },
+      "tags_checked": {
+        "code_sample": 338,
+        "include": 165,
+        "tab": 105
+      },
+      "feature_gates": 440,
+      "chunks": 10320,
+      "files_without_content": 57
+    },
+    "1.36": {
+      "files_indexed": 2097,
+      "files_left_out": {
+        "OWNERS": 2,
+        "png": 11,
+        "svg": 47,
+        "json": 1,
+        "html": 6,
+        "py": 1
+      },
+      "tags_checked": {
+        "code_sample": 363,
+        "include": 170,
+        "tab": 109
+      },
+      "feature_gates": 465,
+      "chunks": 12827,
+      "files_without_content": 69
+    },
+    "1.37": {
+      "files_indexed": 2174,
+      "files_left_out": {
+        "OWNERS": 2,
+        "png": 11,
+        "svg": 47,
+        "json": 1,
+        "html": 6,
+        "py": 1
+      },
+      "tags_checked": {
+        "code_sample": 376,
+        "include": 174,
+        "tab": 109
+      },
+      "feature_gates": 498,
+      "chunks": 13425,
+      "files_without_content": 70
+    },
+    "1.38": {
+      "files_indexed": 2234,
+      "files_left_out": {
+        "OWNERS": 2,
+        "png": 11,
+        "svg": 47,
+        "json": 1,
+        "html": 6,
+        "py": 1
+      },
+      "tags_checked": {
+        "code_sample": 382,
+        "include": 179,
+        "tab": 109
+      },
+      "feature_gates": 526,
+      "chunks": 13799,
+      "files_without_content": 70
+    }
+  },
+  "chunks_total": 50371,
+  "chunks_unique": 18919,
+  "unique_files": 3638,
+  "unresolved_tags": [
+    {
+      "version": "1.35",
+      "file": "content/en/docs/contribute/style/hugo-shortcodes/index.md",
+      "tag": "{{< tab name=\"JSON File\" include=\"podtemplate\" />}}"
+    },
+    {
+      "version": "1.36",
+      "file": "content/en/docs/contribute/style/hugo-shortcodes/index.md",
+      "tag": "{{< tab name=\"JSON File\" include=\"podtemplate\" />}}"
+    },
+    {
+      "version": "1.37",
+      "file": "content/en/docs/contribute/style/hugo-shortcodes/index.md",
+      "tag": "{{< tab name=\"JSON File\" include=\"podtemplate\" />}}"
+    },
+    {
+      "version": "1.38",
+      "file": "content/en/docs/contribute/style/hugo-shortcodes/index.md",
+      "tag": "{{< tab name=\"JSON File\" include=\"podtemplate\" />}}"
+    }
+  ]
+}
