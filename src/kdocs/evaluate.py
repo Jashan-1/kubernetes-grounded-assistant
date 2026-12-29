@@ -64,62 +64,81 @@ def percentile(values, p):
     return ordered[max(0, -(-len(ordered) * p // 100) - 1)]
 
 
-def run(config_name, questions, changed, notes="", workers=1):
-    """More than one worker is faster but distorts latency, so p50 and p95 are then left unmeasured."""
-    config = load_config(config_name)
-    estimate = len(questions) * models.cost_of(config["model"], ESTIMATE)
+def allow(estimate, what):
+    """Print the estimated cost, and refuse anything that could pass the spending limit."""
     before = models.spent()
-    print(f"estimated cost ${estimate:.4f}, spent so far ${before:.4f}", file=sys.stderr)
+    print(f"{what}: estimated cost ${estimate:.4f}, spent so far ${before:.4f}", file=sys.stderr)
     if before + estimate > models.SPEND_LIMIT:
         sys.exit(f"refused: this could take the total above ${models.SPEND_LIMIT}")
 
+
+def run(config_names, questions, changed, notes="", workers=1):
+    """One row per config. Configs take turns on each question, so a slow network period affects all of them.
+
+    More than one worker is faster but distorts latency, so p50 and p95 are then left unmeasured.
+    """
+    configs = [load_config(n) for n in config_names]
+    allow(sum(len(questions) * models.cost_of(c["model"], ESTIMATE) for c in configs), "answers")
     now = datetime.now(timezone.utc)
-    row = {"run_id": f"{now:%m%d-%H%M%S}-{config_name}", "started_at": now.isoformat(timespec="seconds"),
-           "git_commit": commit(), "status": "started", "what_changed": changed, "config": config_name,
-           "model": config["model"], "provider": "groq" if config["model"].startswith("openai/") else "openai",
-           "questions": len(questions), "notes": notes}
-    save_row(row)
+    rows, traces = {}, {}
+    for c in configs:
+        model = c["model"]
+        traces[c["name"]] = []
+        rows[c["name"]] = {
+            "run_id": f"{now:%m%d-%H%M%S}-{c['name']}", "started_at": now.isoformat(timespec="seconds"),
+            "git_commit": commit(), "status": "started", "what_changed": changed, "config": c["name"], "model": model,
+            "provider": "groq" if model.startswith("openai/") else "openai", "questions": len(questions), "notes": notes}
+    for row in rows.values():
+        save_row(row)
     RUNS.mkdir(parents=True, exist_ok=True)
-    traces = []
+    files = {}
+
+    def one(task):
+        c, q = task
+        try:
+            return answer(connect(), q["question"], c, purpose=rows[c["name"]]["run_id"])
+        except ProviderError as e:
+            return None, e.trace
+
+    status, problem = "crashed", ""
     try:
-        if find := finder(connect(), config["search"]):
-            find("warm up", LATEST, 1)  # latency is measured warm, so loading the models does not count
-
-        def one(q):
-            try:
-                return q, *answer(connect(), q["question"], config, purpose=row["run_id"])
-            except ProviderError as e:
-                return q, None, e.trace
-
-        with ThreadPoolExecutor(workers) as pool, (RUNS / f"{row['run_id']}.jsonl").open("w") as f:
-            f.write(json.dumps({"run_id": row["run_id"], "config": config}) + "\n")
-            for q, result, trace in (pool.map if workers > 1 else map)(one, questions):
-                traces.append(trace)
-                f.write(json.dumps({"id": q["id"], "question": q["question"], "result": result, "trace": trace},
-                                   ensure_ascii=False) + "\n")
-                f.flush()
-        row["status"] = "finished"
+        for c in configs:
+            f = files[c["name"]] = (RUNS / f"{rows[c['name']]['run_id']}.jsonl").open("w")
+            f.write(json.dumps({"run_id": rows[c["name"]]["run_id"], "config": c}) + "\n")
+            if find := finder(connect(), c["search"]):
+                find("warm up", LATEST, 1)  # latency is measured warm, so loading the models does not count
+        tasks = [(c, q) for i, q in enumerate(questions) for c in (configs if i % 2 == 0 else configs[::-1])]
+        with ThreadPoolExecutor(workers) as pool:
+            for (c, q), (result, trace) in zip(tasks, (pool.map if workers > 1 else map)(one, tasks)):
+                traces[c["name"]].append(trace)
+                files[c["name"]].write(json.dumps({"id": q["id"], "question": q["question"], "result": result,
+                                                   "trace": trace}, ensure_ascii=False) + "\n")
+                files[c["name"]].flush()
+        status = "finished"
     except BaseException as e:
-        row["status"] = "crashed"
-        row["notes"] = f"{notes} {type(e).__name__}: {e}".strip()
+        problem = f"{type(e).__name__}: {e}"
         raise
     finally:
-        calls = [c for t in traces for c in t["calls"]]
-        if traces:
-            times = [t["total_ms"] for t in traces]
-            cost = sum(t["cost"] for t in traces)
-            row |= {"input_tokens": sum(c["input"] for c in calls), "output_tokens": sum(c["output"] for c in calls),
-                    "run_cost": f"{cost:.6f}", "cost_per_question": f"{cost / len(traces):.6f}",
-                    "failures": sum(len(t["failures"]) for t in traces)}
-            if workers == 1:
-                row |= {"p50_ms": round(statistics.median(times)), "p95_ms": round(percentile(times, 95))}
-        save_row(row)
-    return row
+        for f in files.values():
+            f.close()
+        for name, row in rows.items():
+            row |= {"status": status, "notes": f"{notes} {problem}".strip()}
+            if ts := traces[name]:
+                calls = [c for t in ts for c in t["calls"]]
+                times = [t["total_ms"] for t in ts]
+                cost = sum(t["cost"] for t in ts)
+                row |= {"input_tokens": sum(c["input"] for c in calls), "output_tokens": sum(c["output"] for c in calls),
+                        "run_cost": f"{cost:.6f}", "cost_per_question": f"{cost / len(ts):.6f}",
+                        "failures": sum(len(t["failures"]) for t in ts)}
+                if workers == 1:
+                    row |= {"p50_ms": round(statistics.median(times)), "p95_ms": round(percentile(times, 95))}
+            save_row(row)
+    return list(rows.values())
 
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
-    p.add_argument("--config", required=True)
+    p.add_argument("--config", required=True, nargs="+", help="several configs take turns on each question")
     p.add_argument("--questions", required=True)
     p.add_argument("--changed", required=True)
     p.add_argument("--notes", default="")

@@ -41,6 +41,14 @@ Otherwise ship BM25 only.
 `gpt-6.1-terra` and the model name returned by every call is logged. The judge is not told which system
 wrote an answer. Its scores are compared with the hand grades.
 
+How scores are made (fixed 2026-12-29, before any answer was graded, prompt `j1` in `src/kdocs/judge.py`):
+
+- **Correctness** and **quote support** are two separate calls. The support call sees no reference answer.
+- The must-have points decide correctness, with the general rule below. An answer that declines is graded by code: correct when the question has no answer in the docs, wrong when it has one. The second case is also counted as a wrong refusal.
+- **Exact quotes** and **versions** are checked by code. Quotes are compared with git at the pinned commit, not with our index. The version is right when the quoted versions are exactly the ones the question is about.
+- Quote support, exact quotes and versions are counted over answered questions only, because a decline has no quotes.
+- The same prompt, effort (medium) and model grade every run. If one changes, every run is graded again.
+
 ## Part 1 model (fixed 2026-12-29, before either model ran on the development questions)
 
 The author's rule:

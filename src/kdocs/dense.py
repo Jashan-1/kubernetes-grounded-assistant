@@ -50,6 +50,12 @@ def embed():
     print(f"{len(rows)} chunks in {time.perf_counter() - started:.0f} s", file=sys.stderr)
 
 
+def shrink(path):
+    """The file reviewers download: 512 dimensions at half precision, 20 MB instead of 79 MB."""
+    data = np.load(VECTORS)
+    np.savez(path, ids=data["ids"], vectors=shorten(data["vectors"], 512).astype(np.float16))
+
+
 def shorten(vectors, size):
     """Cut to the first dimensions, then normalise again, as the model card asks."""
     cut = vectors[..., :size]
@@ -62,7 +68,7 @@ class Dense:
         self.model, self.ids = model, data["ids"]
         if [i for (i,) in db.execute("SELECT id FROM chunks ORDER BY id")] != self.ids.tolist():
             raise RuntimeError("dense.npz does not match the index, run python -m kdocs.dense")
-        self.vectors = {d: shorten(data["vectors"], d) for d in sizes}
+        self.vectors = {d: shorten(data["vectors"][:, :d].astype(np.float32), d) for d in sizes}
         self.rows = {}  # version -> real row numbers, so the version filter comes before ranking
         for (v,) in db.execute("SELECT version FROM versions"):
             of_v = [c for (c,) in db.execute("SELECT DISTINCT chunk_id FROM occurrences WHERE version = ?", (v,))]
