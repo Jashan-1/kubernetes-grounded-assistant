@@ -189,6 +189,31 @@ function card(source, n) {
   return node;
 }
 
+// A cited diagram or picture, above its raw lines. If it cannot be shown, a note says so and the raw lines are still there.
+function drawn(d, settled) {
+  const lines = d.first === d.last ? `line ${d.first}` : `lines ${d.first} to ${d.last}`;
+  const box = el("figure", { class: "drawn" });
+  const fail = (what) => { box.replaceChildren(el("p", {}, `${what} The raw lines are below.`)); box.classList.add("failed"); settled(); };
+  if (d.picture) {
+    box.append(el("img", { src: d.picture, alt: d.alt || `Picture from ${lines}`, onload: settled, onerror: () => fail("The picture could not be loaded.") }));
+    return box;
+  }
+  const note = el("p", {}, "Drawing the diagram");
+  const frame = el("iframe", { src: "/diagram.html", sandbox: "allow-scripts", tabindex: "-1", title: `Diagram drawn from ${lines}` });
+  const stop = () => { clearTimeout(late); removeEventListener("message", hear); };
+  const hear = (e) => {
+    if (e.source !== frame.contentWindow) return;
+    if (e.data.ready) frame.contentWindow.postMessage(d.code, "*"); // the frame has no origin of its own to name
+    else if (e.data.height > 0) { clearTimeout(late); note.remove(); frame.style.height = `${e.data.height}px`; settled(); }
+    else { stop(); fail("The diagram could not be drawn."); }
+  };
+  const late = setTimeout(() => { stop(); fail("The diagram could not be drawn."); }, 10000);
+  addEventListener("message", hear);
+  box.append(note, frame);
+  box.stop = stop;
+  return box;
+}
+
 function markOpen(on) {
   if (!opener) return;
   opener.setAttribute("aria-expanded", String(on));
@@ -201,18 +226,20 @@ function openPanel(source, from) {
   opener = from;
   markOpen(true);
   if (panel.hidden && !phone() && innerWidth < 1200 && document.body.dataset.side !== "closed") { sideBefore = true; side(false); }
+  panel.querySelectorAll(".drawn").forEach((box) => box.stop?.());
   const lines = strip(source, Infinity);
+  const toQuote = () => { lines.scrollTop = Math.max(0, lines.querySelector(".q").offsetTop - lines.clientHeight / 4); };
+  const drawings = (source.drawings ?? []).map((d) => drawn(d, toQuote)); // answers saved before this existed have none
   const wide = el("button", { type: "button", class: "icon widen", "aria-label": "Wider panel", "aria-pressed": String(panel.hasAttribute("data-wide")),
     onclick: () => { wide.setAttribute("aria-pressed", String(panel.toggleAttribute("data-wide"))); } }, icon("wide"));
   const close = el("button", { type: "button", class: "icon", "aria-label": "Close the source panel", onclick: closePanel }, icon("close"));
   panel.replaceChildren(el("header", {},
     el("div", { class: "bar" }, el("div", { class: "spot" }, el("strong", {}, place(source)), el("span", { class: "badge" }, source.badge)), wide, close),
-    where(source), sourceTools(source)), lines);
+    where(source), sourceTools(source)), drawings.length ? el("div", { class: "drawings" }, drawings) : "", lines);
   panel.hidden = false;
   cover();
   close.focus();
-  const first = lines.querySelector(".q");
-  lines.scrollTop = Math.max(0, first.offsetTop - lines.clientHeight / 4);
+  toQuote();
 }
 
 function closePanel() {

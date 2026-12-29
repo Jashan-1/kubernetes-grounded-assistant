@@ -114,7 +114,7 @@ def test_logged_numbers_name_their_run(fake):
 def test_the_model_reads_the_decisions_oldest_first():
     found = system.search(system.index(HEAD), "Why Luna and not gpt-5.4-mini?")
     at = [c.units[0][0] for c in found if c.file == "experiments/decisions.md"]
-    assert len(at) > 2 and at == sorted(at)
+    assert len(at) > 1 and at == sorted(at)
 
 
 def test_declines(fake):

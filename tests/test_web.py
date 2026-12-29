@@ -18,7 +18,7 @@ import pytest
 
 from kdocs import answer as A
 from kdocs import evaluate, models, web
-from kdocs.ingest import MANIFEST, ROOT, VERSIONS, read_blobs
+from kdocs.ingest import MANIFEST, REPO, ROOT, VERSIONS, read_blobs
 from kdocs.retrieve import connect
 
 PINS = json.loads(MANIFEST.read_text())
@@ -130,6 +130,97 @@ def test_line_numbers_in_real_yaml_and_non_ascii_files(db):
 
 def test_manifest_and_index_are_the_same_commits(db):
     assert dict(db.execute("SELECT version, commit_sha FROM versions")) == {v: p["commit"] for v, p in PINS.items()}
+
+
+# ---------- diagrams and pictures ----------
+
+
+def test_only_quoted_diagrams_and_pictures_are_drawn():
+    raw = b"""intro
+```mermaid
+graph TD
+  A --> B
+```
+![One](/images/docs/a b.png)
+{{< mermaid >}}
+graph LR
+{{</ mermaid >}}
+![Two](/images/docs/two.svg "title") and ![Out](https://example.com/x.png)
+"""
+    at = lambda text: (raw.index(text), raw.index(text) + len(text))
+    draw = lambda span, repo="kubernetes/website": web.drawings(raw, *span, repo, "c0ffee")
+    assert draw(at(b"intro")) == []
+    assert draw(at(b"A --> B")) == [{"code": "graph TD\n  A --> B\n", "first": 2, "last": 5}]
+    assert draw(at(b"graph LR")) == [{"code": "\ngraph LR\n", "first": 7, "last": 9}]
+    two = at(b"![Two](/images/docs/two.svg \"title\") and ![Out](https://example.com/x.png)")
+    assert draw(two) == [{"picture": "https://raw.githubusercontent.com/kubernetes/website/c0ffee/static/images/docs/two.svg",
+                          "alt": "Two", "first": 10, "last": 10}]
+    assert draw(two, "someone/else") == draw(two, None) == []
+    assert [d["first"] for d in draw((0, len(raw)))] == [2, 7, 10]
+
+
+def test_every_picture_that_can_be_cited_exists_at_the_pinned_commit(db):
+    names, wrong, raws = set(), [], {}
+    for version, pin in PINS.items():
+        tree = set(subprocess.run(["git", "-C", REPO, "ls-tree", "-r", "--name-only", pin["commit"], "static/"],
+                                  capture_output=True, text=True, check=True).stdout.splitlines())
+        for sha, start, end in db.execute("SELECT o.sha, o.start + s.start, o.start + s.end FROM occurrences o JOIN sentences s "
+                                          "USING (chunk_id) WHERE o.version = ? AND s.kind = 'sentence'", (version,)):
+            if sha not in raws:
+                raw = A.raw_file(db, sha)
+                raws[sha] = raw if b"](/images/" in raw else None
+            if raws[sha] and b"](/images/" in raws[sha][start:end]:
+                for d in web.drawings(raws[sha], start, end, "kubernetes/website", pin["commit"]):
+                    path = d["picture"].split(pin["commit"] + "/")[1]
+                    names.add(path)
+                    wrong += [path] * (path not in tree)
+    assert len(names) > 15 and not wrong
+
+
+def test_diagrams_are_drawn_apart_from_the_page(server):
+    _, _, page = server("GET", "/")
+    _, _, frame = server("GET", "/diagram.html")
+    assert "unsafe" not in page["Content-Security-Policy"] and "frame-ancestors 'none'" in page["Content-Security-Policy"]
+    policy = frame["Content-Security-Policy"]
+    assert "sandbox allow-scripts;" in policy and "allow-same-origin" not in policy and "default-src 'none'" in policy
+    assert 'securityLevel: "strict"' in (web.PAGE / "diagram.js").read_text()
+    assert "mermaid.js" not in (web.PAGE / "index.html").read_text()  # loaded only with a diagram
+    assert "MIT License" in (web.PAGE / "mermaid/LICENSE").read_text()
+    assert "13.0.0" in (web.PAGE / "mermaid/mermaid.min.js").read_text()
+
+
+@pytest.mark.skipif(not Path(CHROME).exists(), reason="needs Chrome")
+@pytest.mark.parametrize("raw, shown, hidden", [
+    ("```mermaid\ngraph TD\n  A[Start] --> B[End]\n```\n", 'style="height: ', "could not"),
+    ("```mermaid\ngraph TD\n  A --> \n  ((( broken\n```\n", "The diagram could not be drawn. The raw lines are below.", "<iframe"),
+    ("![A plan](/images/none.png)\n", "The picture could not be loaded. The raw lines are below.", "<img"),
+])
+def test_drawing_in_a_browser_and_falling_back_to_raw_lines(server, monkeypatch, tmp_path, raw, shown, hidden):
+    data = raw.encode()
+    found = web.source("a.md", data, 0, len(data) - 1, "1.38", "", "kubernetes/website", "c0ffee")
+    for d in found["drawings"]:
+        if "picture" in d:
+            d["picture"] = f"http://127.0.0.1:{server.port}/none.png"  # fails without the network
+    monkeypatch.setitem(web.STATIC, "/", (str(tmp_path / "page.html"), "text/html; charset=utf-8"))
+    monkeypatch.setitem(web.STATIC, "/drive.js", (str(tmp_path / "drive.js"), "text/javascript"))
+    settled, get = threading.Event(), web.Handler.do_GET
+
+    def do_GET(self):  # /hold.js keeps the page loading, and so Chrome open, until the result is on the page
+        if self.path == "/settled":
+            settled.set()
+        elif self.path == "/hold.js":
+            settled.wait(30)
+        return get(self)
+    monkeypatch.setattr(web.Handler, "do_GET", do_GET)
+    page = (web.PAGE / "index.html").read_text()
+    (tmp_path / "page.html").write_text(page.replace("</head>", '<script src="/drive.js" defer></script><script src="/hold.js" async></script></head>'))
+    (tmp_path / "drive.js").write_text(f"const b = card({json.dumps(found)}, 1); document.getElementById('thread').append(b); "
+                                       f"openPanel({json.dumps(found)}, b.querySelector('button')); "
+                                       f"const t = setInterval(() => document.getElementById('panel').innerHTML.includes({json.dumps(shown)}) "
+                                       "&& (clearInterval(t), fetch('/settled')), 50);")
+    dom = subprocess.run([CHROME, "--headless", "--disable-gpu", f"--user-data-dir={tmp_path / 'chrome'}", "--dump-dom", f"http://127.0.0.1:{server.port}/"], capture_output=True, text=True, timeout=60).stdout
+    panel = dom.split('id="panel"', 1)[1]
+    assert shown in panel and hidden not in panel and panel.count('class="ln q"') == raw.count("\n")
 
 
 # ---------- the same answer as ./ask ----------

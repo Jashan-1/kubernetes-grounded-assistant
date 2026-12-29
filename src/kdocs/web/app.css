@@ -177,6 +177,14 @@ select:hover { border-color: var(--edge); }
 #panel .spot strong { font-size: 1.875rem; }
 #panel .tools { margin: 0; }
 #panel .lines { flex: 1; min-height: 0; overflow-y: auto; border-top: 1px solid var(--rule); position: relative; }
+.drawings { max-height: 50%; flex: none; overflow-y: auto; border-top: 1px solid var(--rule); }
+.drawn { margin: 0; padding: 1rem; background: #fff; } /* the docs draw for a white page, so it stays white in dark mode */
+.drawn + .drawn { border-top: 1px solid var(--rule); }
+.drawn img { display: block; max-width: 100%; height: auto; margin: auto; }
+.drawn iframe { display: block; width: 100%; height: 0; border: 0; pointer-events: none; } /* never takes the focus, so Esc still closes */
+.drawn p { margin: 0; color: #506459; }
+.drawn.failed { background: none; }
+.drawn.failed p { color: var(--faded); }
 
 @media (max-width: 1199px) {
   #panel { width: 26rem; }

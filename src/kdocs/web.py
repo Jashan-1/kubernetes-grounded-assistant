@@ -36,9 +36,15 @@ STATIC = {  # the only files the server gives out, so no path from the browser i
     "/app.js": ("app.js", "text/javascript; charset=utf-8"),
     "/sans.ttf": ("fonts/AtkinsonHyperlegibleNext.ttf", "font/ttf"),
     "/mono.ttf": ("fonts/AtkinsonHyperlegibleMono.ttf", "font/ttf"),
+    "/diagram.html": ("diagram.html", "text/html; charset=utf-8"),
+    "/diagram.js": ("diagram.js", "text/javascript; charset=utf-8"),
+    "/mermaid.js": ("mermaid/mermaid.min.js", "text/javascript; charset=utf-8"),  # version 13.0.0
 }
-POLICY = ("default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self'; img-src data:; "
-          "base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+POLICY = ("default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self'; frame-src 'self'; "
+          "img-src data: https://raw.githubusercontent.com/kubernetes/website/; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+# Mermaid needs inline styles, so it runs in a frame of its own, cut off from the page and the network
+DIAGRAM_POLICY = ("sandbox allow-scripts; default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src data:; "
+                  "base-uri 'none'; form-action 'none'; frame-ancestors 'self'")
 CHECKS = ROOT / "manual_checks.jsonl"
 FROZEN = {"part1": "Part 1", "final": "Final"}
 MAX_QUESTION, MAX_NOTE, MAX_BODY = 2000, 1000, 400_000
@@ -75,6 +81,26 @@ def github_link(repo, sha, file, first, last):
     return f"https://github.com/{repo}/blob/{sha}/{urlquote(file)}{plain}{lines}"
 
 
+MERMAID = re.compile(rb"^[ \t]*(`{3,}|~{3,})[ \t]*mermaid[^\n]*\n(.*?)^[ \t]*\1"
+                     rb"|\{\{[<%]\s*mermaid\s*[>%]\}\}(.*?)\{\{[<%]\s*/\s*mermaid\s*[>%]\}\}", re.S | re.M)
+PICTURE = re.compile(rb"!\[([^\]]*)\]\(\s*(/[^)\s]+)(?:\s+\"[^\"]*\")?\s*\)")
+
+
+def drawings(raw, start, end, repo, sha):
+    """The diagrams and pictures that the quote itself contains, not those that only stand near it."""
+    found = []
+    for pattern in (MERMAID, PICTURE):
+        for m in pattern.finditer(raw):
+            if m.start() < end and m.end() > start:
+                first, last = line_range(raw, m.start(), m.end())
+                if pattern is MERMAID:
+                    found.append({"code": (m[2] or m[3] or b"").decode(), "first": first, "last": last})
+                elif repo == "kubernetes/website":  # Hugo serves static/images/x as /images/x
+                    found.append({"picture": f"https://raw.githubusercontent.com/{repo}/{sha}/static{urlquote(m[2].decode(), safe='/%')}",
+                                  "alt": m[1].decode(), "first": first, "last": last})
+    return sorted(found, key=lambda d: d["first"])
+
+
 def source(file, raw, start, end, badge, heading, repo, sha):
     """All the page needs to show one quote in its file, so it never has to ask for a file."""
     first, last = line_range(raw, start, end)
@@ -83,7 +109,7 @@ def source(file, raw, start, end, badge, heading, repo, sha):
     line_end = raw.find(b"\n", end)
     return {"badge": badge, "file": file, "heading": heading, "first": first, "last": last,
             "text": raw[start:end].decode(), "url": repo and github_link(repo, sha, file, first, last),
-            "top": top, "lines": lines[top - 1 : last + AROUND], "total": len(lines),
+            "drawings": drawings(raw, start, end, repo, sha), "top": top, "lines": lines[top - 1 : last + AROUND], "total": len(lines),
             # what stands on the first line before the quote, and on the last line after it
             "lead": raw[raw.rfind(b"\n", 0, start) + 1 : start].decode(),
             "tail": raw[end : line_end if line_end >= 0 else len(raw)].decode().removesuffix("\r")}
@@ -364,7 +390,8 @@ class Handler(BaseHTTPRequestHandler):
     def get(self):
         if self.path in STATIC:
             name, kind = STATIC[self.path]
-            self.reply(200, (PAGE / name).read_bytes(), kind)
+            policy = DIAGRAM_POLICY if self.path == "/diagram.html" else POLICY
+            self.reply(200, (PAGE / name).read_bytes(), kind, **{"Content-Security-Policy": policy})
         elif self.path == "/api/state":
             self.reply(200, state())
         elif self.path == "/api/checks.csv":

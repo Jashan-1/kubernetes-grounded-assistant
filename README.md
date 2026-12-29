@@ -127,7 +127,8 @@ as `./ask`, and nothing else in this project needs it.
 ```
 
 - **Kubernetes docs** calls the same function as `./ask`. Each quote is shown in its place in the file, with a link to those
-  lines on GitHub at the pinned commit.
+  lines on GitHub at the pinned commit. A cited Mermaid diagram is drawn and a cited picture is loaded from GitHub at that
+  commit, above the raw lines. Most diagrams in the docs are not in the index, so they cannot be cited.
 - **This system** answers questions about this project from its own committed files, and quotes them the same way. It has
   its own small keyword index and prompt, so it cannot change what `./ask` does.
 - Questions asked here are not experiments. They never go into the experiment log. Their cost goes into
@@ -160,4 +161,4 @@ uv run python -m kdocs.evaluate --config draft \
 Built with AI coding tools. Kubernetes documentation is © The Kubernetes Authors, licensed under
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The code is under the licence in [LICENSE](LICENSE).
 The test console uses the Atkinson Hyperlegible Next and Mono fonts, under the SIL Open Font License in
-`src/kdocs/web/fonts/`.
+`src/kdocs/web/fonts/`, and Mermaid 13.0.0, under the MIT License in `src/kdocs/web/mermaid/`.
