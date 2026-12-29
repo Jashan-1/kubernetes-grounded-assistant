@@ -81,7 +81,7 @@ To check one, look for its text in `git show <commit>:<file>`, with the commit f
 | Asks only about an uncovered version, such as 1.34 | Says it is not covered, without calling a model |
 | Mentions an uncovered version only as background | Answered for the version being asked about |
 | Is not answered by the docs | Says so, with empty `quotes`, because a quote that supports nothing would mislead |
-| The docs cover only part of the question | The model is told to answer that part and say what is missing. Part 1 sometimes says the docs lack something that they do have, see [Results](#results) |
+| The docs cover only part of the question | The model is told to answer that part and say what is missing. It can still say that the docs lack something they do have, see [Results](#results) |
 | Asks broadly what changed | The model is told to say the list is not complete (not measured separately) |
 | The model cannot be reached | One retry within 40 seconds, then an error in `answer`, empty `quotes` and exit code 1 |
 | Is empty, not in quotes, or longer than 20,000 characters | An error in `answer`, empty `quotes` and exit code 1 |
@@ -135,8 +135,8 @@ from the right version.
 | P2-7, P2-6 with a reranker | gpt-6-luna | 49 | 3 | $245 | 2,125 / 3,877 |
 | P2-8, evidence for each claim | gpt-oss-120b | 48 | 2 | $2,216 | 1,308 / 2,228 |
 
-- **Part 2 missed.** No setup reaches 56 correct, and none meets the cost target. Some on Groq meet the time target. Groq costs are
-  without its caching discount.
+- **Part 2 missed.** No Part 2 setup reaches 56 correct, and none meets the cost target. Five of those on Groq meet the time target. Groq costs are
+  without its caching discount. The final version below has the quality, but it misses both the cost and the time target.
 - **The final version will be based on Part 1**, with three changes that each passed a rule written before its run:
 
 | Change | Correct | Wrong refusals | Cost per 1 million questions | p50 / p95 ms |
@@ -204,7 +204,7 @@ as `./ask`, and nothing else in this project needs it.
 ## Development
 
 ```sh
-uv run pytest                                                       # needs the index and the downloaded docs
+uv run pytest                                                       # needs the downloaded docs, which only the full rebuild gets
 uv run python -m kdocs.check_questions evaluations/dev.jsonl        # every gold text exists at its commit
 uv run python -m kdocs.evaluate --config draft \
   --questions evaluations/examples.jsonl --changed "what changed"   # paid: calls the model and adds a log row
@@ -212,6 +212,7 @@ uv run python -m kdocs.evaluate --config draft \
 
 | Path | Holds |
 |---|---|
+| `src/kdocs/setup.py` | Install the ready-made index, checked by SHA-256 |
 | `src/kdocs/ingest.py` | Download, parse, chunk, build the index |
 | `src/kdocs/versions.py`, `retrieve.py`, `dense.py` | Version rules, keyword search, dense search and fusing |
 | `src/kdocs/answer.py`, `models.py` | Prompt, quotes, model calls, prices, spend |
