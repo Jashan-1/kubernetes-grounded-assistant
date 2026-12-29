@@ -317,3 +317,25 @@ How agreement is counted:
 
 The sheet is `experiments/grading/round1`. SHA-256 of its key, recorded before any grading:
 `55d367e68ffa9e9e0b734cdc9fa0c778fe11c422a9dc33958401fb566d6081c2`.
+
+### Rules for the two checks without answers (written before running either)
+
+**D, trimmed context.** Same search as Part 1: 16 chunks, or 8 per version. From these chunks only the most relevant units
+are sent, each under the headings of its chunk. No model calls.
+- *Needed text kept* is received recall measured on units: the share of facts for which every unit that a gold text
+  touches is sent. The overall figure is the mean over the answerable questions. This is an absolute share, so text the
+  search never found counts as lost too.
+- *Tokens sent* is the whole prompt: instructions, question and excerpts. Each question may use at most the given share of
+  its own full prompt. Units are taken best first until the next one does not fit.
+- Three ways to order units, fixed now: by words (BM25 over the units), by meaning (the search model on each unit with
+  its headings), and both fused with RRF. Shares tried: 30%, 40% and 50%.
+- It passes only if one of them keeps at least 87% at a share of 50% or less. If several pass, the smallest share is used,
+  then the simplest way: words, meaning, both.
+
+**E, OpenAI text-embedding-3-small at 512 dimensions** in place of Qwen3-Embedding-0.6B, in the same hybrid search. Price
+$0.02 per million tokens, checked on 2026-12-29 on developers.openai.com.
+- Switch only if Recall@8 is no more than 1 point lower **and** total p95 rises by no more than 100 ms, **or** if
+  Recall@8 rises by at least 3 points. A switch applies to Part 2 only.
+- *Total* is query embedding plus search. The answer model is the same for both, so its time is left out.
+- Both are timed in turns on the 70 questions, twice, one question at a time, with a pause between questions as in real
+  use. The OpenAI version runs in its own environment without PyTorch or the local model.
