@@ -492,3 +492,34 @@ such a statement, in all ten compared runs. The other answers keep their first g
 and 36, P2-4a 35 and 35, P2-4b 42 and 42, P2-5 35 to 34, P2-6 56 and 56, P2-7 47 to 44. 99 answers were graded again and 10
 changed: 8 went down and 2 went up. Part of that is the judge's own noise, since each grade is one call. Part 1's average is now
 49.5, so the line for support is **47**, not 48. The line for correct stays at 56. No version changes sides.
+
+### Hand grades against the judge, round 1 (2026-12-30): the judge fails on quote support
+
+| | Answers | Same grade | Same on "quotes prove it" |
+|---|---|---|---|
+| Part 1 | 7 | 6 | 7 |
+| P2-3 (gpt-oss-120b) | 7 | 6 | 4 |
+| P2-6 (Luna, 4 chunks) | 6 | 5 | 3 |
+| **All** | **20** | **17** | **14** |
+
+The rule needs 16 of 20 on both. The grade passes. Quote support fails, so testing stops here and P2-8 has not run. With the
+first prompt, j1, support would have failed too, with 15.
+
+| Answer | Mark | Author | Judge |
+|---|---|---|---|
+| 05, P2-3 d43 | grade | correct | partly |
+| 08, P2-6 d66 | grade | wrong | correct |
+| 15, Part 1 d39 | grade | partly | correct |
+| 01, P2-6 d72 | quotes | no | yes |
+| 03, P2-6 d60 | quotes | yes | partly (yes with j1) |
+| 05, P2-3 d43 | quotes | yes | partly |
+| 07, P2-3 d83 | quotes | yes | partly |
+| 08, P2-6 d66 | quotes | no | yes |
+| 09, P2-3 d86 | quotes | yes | partly |
+
+- In four of the six on quotes the judge was stricter than the author. It marked answers down for a side detail or for a step
+  that follows from the quote without being written in it. In the other two it was more lenient.
+- What still holds: every Part 2 version so far has at most 53 correct, and 56 are needed. The judge passed on that mark, so
+  each of them stays dropped whatever happens to support.
+- What does not hold yet: the support totals. Read them as the judge's own strict reading until it is fixed and checked again.
+- The hand grades were not changed after the key was opened.
