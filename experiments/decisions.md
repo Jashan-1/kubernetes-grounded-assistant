@@ -562,3 +562,53 @@ rule above, model experiments are over and there is no second run.
 **Second blind sheet:** `experiments/grading/round2`, seed 20261230. It shows the rule and asks one question, and it does not
 show the must-have points, because the judge does not see them for this mark either. SHA-256 of its key, recorded before any
 grading: `8e7070e1b345d440da8a2dce067c5f222a5a1139366a0f931e93baf70e7aa235`.
+
+## Retrieval and speed round (2026-12-30, rules committed before any run)
+
+**Why there is one more round.** Testing was meant to stop after P2-8. The author opened this round for a new direction: no new
+model and no new prompt, only search and waiting time. Two measured facts point there. In both Part 1 runs, 5 of 70 questions
+fail because the needed text was not received. And the model is 93% to 94% of all time, so it causes nearly all of p95. The model
+is Luna, with the Part 1 prompt. The limit is $1.50 for the round. Part 1 stays unchanged. S1 to S3 are free, and the author
+looks at them before anything paid runs. Known before the start: Luna cannot reach the cost target at per-token prices (above),
+so this round can improve quality and p95, not meet the cost target.
+
+**What is measured.** *Needed text received* is received recall as defined above: the share of facts with a whole gold text in
+the chunks that are sent, with linked files and matching sections of a comparison. It is not search recall. "16 chunks" means 16
+for one version or 8 per version for several, as in Part 1 (89.3% today). "8 chunks" means 8, or 4 per version (83.9% today).
+Today's search is scored again in the same run, and it must give these two figures, or the test itself is wrong.
+
+**S1, search small, send big.** Every chunk is cut into pieces of about 600 characters, about 150 tokens, at a line end or a
+space. A last piece under 150 characters joins the one before it. A piece carries the heading path of its chunk, and never
+crosses into another chunk. BM25 and the same embedding model (512 dimensions) both search the pieces. As today, each gives its
+best 50, and RRF with 60 joins them. A chunk takes the place of its best piece, and whole chunks are sent.
+
+**S2, S1 plus a small boost.** When the question asks for one of four kinds of text, the RRF score of pieces of that kind is
+multiplied by 1.1, which lifts a piece by about 6 places near the top. Nothing is removed. Only this one size is tried.
+
+| Kind | The question has | Pieces that get the boost |
+|---|---|---|
+| Flag | `--name`, "flag", "command line option" or "command line argument" | a line that defines a flag |
+| API field | a word like `runAsNonRoot`, a path like `spec.x`, or "field" | the API reference pages |
+| Feature stage | alpha, beta, GA, "graduated", "feature gate", "feature state", "enabled by default" or "on by default" | feature gate pages, and a feature state tag |
+| YAML example | "yaml", "manifest" or "example" | text with `apiVersion:` |
+
+These are general rules. I have read the 70 questions, so they are not blind, but no rule was written for one question and the
+words will not be changed after the run.
+
+**What is kept.**
+- S1 is kept if needed text received rises by at least 3 points at 16 chunks, or if 8 chunks reach the 89.3% that 16 give today.
+- S2 is compared with S1, by the same rule: at least 3 points more than S1 at 16 chunks, or 8 chunks reach 89.3% where S1 does
+  not. If S1 fails, S2 is compared with today's search instead.
+- 8 chunks are used if they reach 89.3%, because they are cheaper. Otherwise 16.
+- If nothing is kept, P2-14 does not run.
+
+Index size, memory and search time are reported, without a limit. Times are query embedding plus search, one question at a time,
+two rounds in turns with a pause, as in check E.
+
+**S3, a second identical request (hedging), an estimate only.** Nothing is sent. Each question was answered twice with the same
+settings: at 16 chunks in both Part 1 runs, and at 8 chunks in the two draft runs (prompt v4). One logged time plays the first
+request and the other the second, then the other way round. Estimated time = search + the smaller of (first) and (delay +
+second). A second request counts as sent when the first is not done by the delay, and is then paid in full. Delays: 0, 1,000,
+1,500, 2,000, 2,500 and 3,000 ms. The two logged requests were minutes apart. Two sent close together may be slow for the same reason,
+so real hedging can be worse than the estimate. For P2-15 the longest delay with an estimated p95 of 1,901 ms or less is used, because it
+costs least. If there is none, the one with the lowest estimated p95.
