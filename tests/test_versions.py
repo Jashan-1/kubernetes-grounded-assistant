@@ -102,3 +102,7 @@ def test_assumed_only_when_no_version_was_given():
     assert resolve("how do probes work").assumed
     assert not resolve("how do probes work in the latest version").assumed
     assert not resolve("how do probes work in 1.38").assumed
+
+
+def test_a_version_in_hindi_digits_counts():
+    assert resolve("Kubernetes १.३६ में ConfigMap क्या है?") == (["1.36"], [], False)

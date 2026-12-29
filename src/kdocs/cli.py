@@ -8,15 +8,26 @@ from kdocs.answer import ProviderError, answer, load_config
 from kdocs.retrieve import connect
 
 
+MAX_QUESTION = 20_000  # characters. Measured up to here: 4 s and 2.4 GB of GPU memory to embed
+
+
+class Parser(argparse.ArgumentParser):
+    def error(self, message):  # argparse would exit with nothing on stdout
+        raise ValueError(f"{message}. Put the question in quotes: ./ask \"How do probes work?\" "
+                         "If it is a single word that starts with a dash, put -- before it.")
+
+
 def main():
-    parser = argparse.ArgumentParser(prog="ask")
-    parser.add_argument("--config", default="part1", help="a file in configs/, without .toml")
+    parser = Parser(prog="ask")
+    parser.add_argument("--config", default="final", help="a file in configs/, without .toml")
     parser.add_argument("question")
-    args = parser.parse_args()
     code = 0
     try:
+        args = parser.parse_args()
         if not args.question.strip():
             raise ValueError("the question is empty")
+        if len(args.question) > MAX_QUESTION:
+            raise ValueError(f"the question is longer than {MAX_QUESTION:,} characters")
         result, trace = answer(connect(), args.question, load_config(args.config))
         print(f"{trace['outcome']} in {trace['total_ms']:.0f} ms, ${trace['cost']:.6f}", file=sys.stderr)
     except ProviderError as e:

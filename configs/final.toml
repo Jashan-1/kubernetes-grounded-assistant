@@ -1,0 +1,11 @@
+# Final: the same settings as f2.toml. Frozen when the git tag final exists. Do not edit after that.
+model = "gpt-6-luna"
+reasoning_effort = "low"
+prompt = "v8"
+search = "hybrid"       # bm25, hybrid or hybrid+rerank
+extras = true           # also search release dates and diagrams
+chunks = 16             # for a question about one version
+chunks_multi = 8        # per version, for a question about several
+max_output_tokens = 2000  # includes reasoning
+attempt_timeout_s = 20
+total_timeout_s = 40

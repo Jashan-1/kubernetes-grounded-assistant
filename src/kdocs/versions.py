@@ -77,6 +77,7 @@ class Resolved(NamedTuple):
 
 
 def resolve(question):
+    question = re.sub(r"\d", lambda d: str(int(d[0])), question)  # Hindi and other digits: १.३६ is 1.36
     found = []  # (minor, start, end)
     for m in MENTION.finditer(question):
         if len(m[1]) > 1 or re.match(r"[a-z]", m[0], re.I):

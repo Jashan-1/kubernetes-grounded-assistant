@@ -4,20 +4,26 @@ Answers Kubernetes questions from the official docs for versions 1.35 to 1.38. E
 quotes, copied from the docs by code. The model never writes a quote.
 
 **Status (2026-12-30): the final version is not frozen yet, and the 30 hidden questions have not been run.**
-`./ask` runs Part 1 (git tag `part1`): `gpt-6-luna`, hybrid search and 16 chunks. Part 2 had to cost at most a fifth of
+`./ask` runs the version that will be frozen, `configs/final.toml`: `gpt-6-luna`, hybrid search and 16 chunks. It is Part 1 (git tag
+`part1`) with two changes. Part 2 had to cost at most a fifth of
 Part 1 and have at most half its p95 time, without losing quality. Nine setups were tried and none did it.
 See [Results](#results).
 
 ## Run it
 
-You need [uv](https://docs.astral.sh/uv/), git and an OpenAI API key.
+You need [uv](https://docs.astral.sh/uv/), git, an OpenAI API key and about 4 GB of free disk space. uv installs Python and the packages by itself.
 
 ```sh
+git clone https://github.com/Jashan-1/kubernetes-grounded-assistant.git
+cd kubernetes-grounded-assistant
 cp .env.example .env                # then put your own key in OPENAI_API_KEY
 uv run python -m kdocs.ingest       # downloads the docs at the pinned commits (about 290 MB) and builds the index (about 100 MB)
 uv run python -m kdocs.dense        # embeds every chunk: 22 minutes on an M3 Pro GPU, not measured on CPU
 ./ask "How do readiness probes work in 1.36?"
 ```
+
+Run the two build steps once, in this order. `./ask` works from any folder, for example `/path/to/kubernetes-grounded-assistant/ask "..."`.
+Put the question in quotes. `./ask --config part1 "..."` runs Part 1 instead.
 
 A ready-made index, so the two build steps can be skipped, is not published yet.
 
@@ -68,7 +74,8 @@ To check one, look for its text in `git show <commit>:<file>`, with the commit f
 | Is not answered by the docs | Says so, with empty `quotes`, because a quote that supports nothing would mislead |
 | The docs cover only part of the question | The model is told to answer that part and say what is missing. Part 1 sometimes says the docs lack something that they do have, see [Results](#results) |
 | Asks broadly what changed | The model is told to say the list is not complete (not measured separately) |
-| The model cannot be reached | One retry, then an error in `answer`, empty `quotes` and exit code 1 |
+| The model cannot be reached | One retry within 40 seconds, then an error in `answer`, empty `quotes` and exit code 1 |
+| Is empty, not in quotes, or longer than 20,000 characters | An error in `answer`, empty `quotes` and exit code 1 |
 
 ## How it works
 
@@ -93,7 +100,7 @@ This makes quotes exact. It does not prove that a quote supports the answer, so 
 - **Two files from outside the docs folder are indexed:** the version skew policy, `content/en/releases/version-skew-policy.md`,
   and the release schedule, `data/releases/schedule.yaml`.
 - **Release dates, diagram text and picture descriptions are searched only when a config asks.** They are 54 extra pieces with
-  their own keyword table, so Part 1 still finds exactly the same text as before. `./ask --config f2` uses them.
+  their own keyword table, so Part 1 still finds exactly the same text as before. The final version uses them.
 - **Front matter is indexed.** The stage of a feature gate (alpha, beta or stable) exists only there.
 
 Rules that were fixed before the results they apply to are in
@@ -107,7 +114,7 @@ from the right version.
 
 | Setup | Model | Correct | Wrong refusals | Cost per 1 million questions | p50 / p95 ms |
 |---|---|---|---|---|---|
-| **Part 1**, two runs | gpt-6-luna | 58 and 60 | 0 and 0 | $569 | 2,040 / 3,601 and 1,952 / 4,003 |
+| **Part 1**, two runs | gpt-6-luna | 58 and 60 (57 and 59) | 0 and 0 | $569 | 2,040 / 3,601 and 1,952 / 4,003 |
 | *Part 2 target* | | *at least 56* | *0* | *$114* | *p95 1,901* |
 | P2-1, open-weights model on Groq | gpt-oss-120b | 51 | 1 | $2,013 | 1,114 / 2,021 |
 | P2-2, low reasoning effort | gpt-oss-120b | 45 | 3 | $1,853 | 776 / 1,460 |
@@ -125,22 +132,24 @@ from the right version.
 
 | Change | Correct | Wrong refusals | Cost per 1 million questions | p50 / p95 ms |
 |---|---|---|---|---|
-| F1: says "I did not find it in the pages I checked", not "the docs do not say" | 61 | 0 | $578 | 1,900 / 3,910 |
-| F2: F1, and also searches release dates, diagram text and picture descriptions | 62 | 0 | $578 | 1,894 / 3,950 |
+| F1: says "I did not find it in the pages I checked", not "the docs do not say" | 61 (60) | 0 | $578 | 1,900 / 3,910 |
+| F2: F1, and also searches release dates, diagram text and picture descriptions | 62 (63) | 0 | $578 | 1,894 / 3,950 |
 
 - **F1 and F2 are not proven to be more correct than Part 1.** Grades change by a few questions between runs even when the text sent is the
   same. F1 is about honest wording: in the two Part 1 runs, 17 and 19 answers said the docs lack something, and at least 4 in each
   were false. In F1, 3 to 5 such claims remain, and none was found to be false. F2 adds answers to date questions, such as when 1.36
-  reaches its end of life. The label of that question still says "not in the docs", so F2's answer to it is counted as wrong.
+  reaches its end of life.
+- **The counts in brackets** use a corrected label for that one question, d66. Its old label was "not in the docs", which stopped being true when the
+  release schedule was indexed. The label was changed after the F2 run, so both counts are always shown. The Part 2 setups have only the old count.
 - **Whether quotes support the answer is not reliably measured.** The author checked the grading model by hand twice, on 20 answers each time.
   On correctness they agreed on 17 of 20. On support they agreed on 14 of 20, and on 12 of 20 after the rule was changed. 16 was needed, so support
   scores are in the log but were not used to choose. Neither check is
   independent: the author had seen an AI review before finishing the first, and the second was AI-assisted.
-- **Search:** Recall@8 is 79.9% and Recall@10 is 81.5% on the 64 questions that have an answer in the docs. With 16 chunks and linked files, the
+- **Search:** Recall@8 is 79.9% and Recall@10 is 81.5% on the 64 questions that had an answer in the docs before d66 was corrected. With 16 chunks and linked files, the
   model receives 89.3% of the text it needs.
-- **Spend so far:** $5.07 on models, for everything. Runs that would take the total above $25 are refused.
+- **Spend so far:** $5.08 on models, for everything. Runs that would take the total above $25 are refused.
 
-The 70 development questions have 164 gold texts, checked against git. The 30 hidden questions are kept outside this repository, and their SHA-256 is
+The 70 development questions have 165 gold texts, checked against git. The 30 hidden questions are kept outside this repository, and their SHA-256 is
 in `decisions.md`. Every run, failed ones included, is in [experiments/experiment_log.csv](experiments/experiment_log.csv). Every answer
 is in `experiments/runs/`, every grade in `experiments/judged/`, the hand checks in `experiments/grading/`, and the rules and
 decisions in [experiments/decisions.md](experiments/decisions.md). Each paid call is in `experiments/spend.csv`.
@@ -149,6 +158,8 @@ Known limits:
 
 - A fact in one or two lines of a long section on another topic can be missed by the search. "Why does kubectl apply
   say it's unchanged?" is not answered reliably for this reason, although the docs explain it.
+- Questions in other languages can work, but less reliably. In one test a Hindi question about readiness probes was declined, although
+  the docs answer it.
 - Version rules are plain patterns. Unusual wording can still add or drop the "Not covered" note.
 - An answer can only be as good as the text the search finds. For "how to back up etcd and put it back" the restore steps are in the docs, but
   the search does not send them.
@@ -166,7 +177,7 @@ as `./ask`, and nothing else in this project needs it.
 
 - **Kubernetes docs** calls the same function as `./ask`. Each quote is shown in its place in the file, with a link to those
   lines on GitHub at the pinned commit. A cited Mermaid diagram is drawn and a cited picture is loaded from GitHub at that
-  commit, above the raw lines. Most diagrams can only be cited with a config that searches them, such as `f2`.
+  commit, above the raw lines. Part 1 does not search most diagrams, so only the final version can cite them.
   The sources are to the right of the answer, or below it in a narrow window.
 - **This system** answers questions about this project from its own committed files, and quotes them the same way. It has
   its own small keyword index and prompt, so it cannot change what `./ask` does.

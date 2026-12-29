@@ -267,7 +267,7 @@ def test_version_picker_never_overrules_the_question(fake, server, text):
 
 
 def test_configs_and_compare(monkeypatch, tmp_path):
-    assert web.configs()[0] | {"label": "Part 1", "frozen": True} == web.configs()[0]
+    assert [(c["label"], c["frozen"]) for c in web.configs()[:2]] == [("Final", True), ("Part 1", True)]
     (tmp_path / "configs").mkdir()
     shutil.copy(ROOT / "configs/part1.toml", tmp_path / "configs")
     (tmp_path / "configs/broken.toml").write_text("model = ")

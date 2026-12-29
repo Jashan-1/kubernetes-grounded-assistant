@@ -752,3 +752,32 @@ $0.000578 per question, p50 1,894 ms, p95 3,950 ms, no failures. With a correcte
   d73, d75, d85), so that is run-to-run noise. What F2 adds for sure is d66.
 - F2 sent different text on 13 questions, not only the 6 with a new piece: 6 got the same chunks in another order, and d33 had one ordinary
   chunk swapped, because the separate keyword table has slightly different scores. F1 sent exactly the text of Part 1 on all 70.
+
+**F2 becomes Final, and d66's label is corrected (2026-12-30, the author's decisions).** `configs/final.toml` has the settings of `f2.toml`, and `./ask` now
+uses it by default. It is not frozen until the git tag `final` exists.
+- d66 was "not in the docs, decline". It is now answerable, with 2027-06-28 from `data/releases/schedule.yaml` as gold text. The label was changed after the
+  author saw the F2 result, so both counts are always shown. New SHA-256 of `evaluations/dev.jsonl`:
+  `0fca3212352940d9c6c4659e732b5b8e8ca295333b6557fbf2f85d9f6bdc36ec`. No other question changed. Old label: `git show 9bc941d:evaluations/dev.jsonl`.
+- The same judge graded the four saved answers to d66 again with the new label (spend purpose `judge-d66-corrected-label`). The files in
+  `experiments/judged/` and the log keep the old label.
+
+| Correct of 70 | Old label | Corrected label |
+|---|---|---|
+| Part 1, two runs | 58, 60 | 57, 59 |
+| F1 | 61 | 60 |
+| F2 = Final | 62 | 63 |
+
+- In the final test the judge uses the corrected label. For the old count, d66 is correct only if the answer gives no date.
+- The correction favours Final, because Part 1 does not search the schedule. It is worth 2 points of the difference, so the old count is the fairer
+  comparison of the two.
+
+**Six questions got a new piece of text in F2** (d18, d36, d46, d52, d66, d80): 5 of 6 correct with the old label, 6 of 6 with the new one. Only d66 quotes a new source. So
+diagrams and picture descriptions are not shown to help by any question.
+
+**Inputs that could break it, before freezing.** 24 cases through `./ask`: empty, unquoted, very long, special characters, Hindi, bytes that are not text, nonsense, an
+invented field, an instruction to lie, no key, wrong key, no internet, a provider that hangs, one that returns 500, one that returns a web page. No case got an invented answer.
+Two bugs were fixed, and one limit was added. No prompt, search or model setting changed, and no development question is affected:
+- With no question, an unquoted question or only a flag, stdout was empty. It is now JSON with an error.
+- A version written in Hindi digits was ignored, and the answer was for 1.38. It now counts.
+- A question over 20,000 characters is refused with an error, because longer ones were not measured.
+Not changed: a question in Hindi about readiness probes in 1.36 was declined, although the docs answer it. That is search or model quality, not a crash.

@@ -15,8 +15,8 @@ def test_development_questions():
     assert problems(DEV) == []
     assert len(DEV) == 70
     assert Counter(q["category"] for q in DEV) == {
-        "concepts": 10, "flags_fields": 13, "howto": 12, "troubleshooting": 7, "one_version": 12,
-        "version_diff": 7, "unanswerable": 6, "false_premise": 3}
+        "concepts": 10, "flags_fields": 13, "howto": 12, "troubleshooting": 7, "one_version": 13,
+        "version_diff": 7, "unanswerable": 5, "false_premise": 3}
 
 
 @pytest.mark.parametrize("change", [
