@@ -240,7 +240,7 @@ def test_only_this_page_can_use_the_server(fake, server):
     assert server("GET", "/api/state", Origin=None)[0] == 200
     assert server("POST", "/api/ask", question(), Content_Type="text/plain")[0] == 415
     assert server("POST", "/api/ask", "[1]")[0] == server("POST", "/api/ask", "{")[0] == 400
-    assert server("POST", "/api/ask", "x" * (web.MAX_BODY + 1))[0] == 413
+    assert server("POST", "/api/ask", None, Content_Length=str(web.MAX_BODY + 1))[0] == 413
     for bad in ("", "  ", "x" * (web.MAX_QUESTION + 1), 5, None):
         assert server("POST", "/api/ask", question(bad))[0] == 400
     assert server("POST", "/api/ask", question(config="../part1"))[0] == 400

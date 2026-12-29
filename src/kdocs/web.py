@@ -356,6 +356,9 @@ class Handler(BaseHTTPRequestHandler):
         self.answer_with(self.get)
 
     def do_POST(self):
+        # read before anything is refused: closing with unread data can destroy the reply on its way
+        size = self.headers.get("Content-Length", "")
+        self.body = self.rfile.read(int(size)) if size.isdecimal() and int(size) <= MAX_BODY else None
         self.answer_with(self.post)
 
     def get(self):
@@ -376,11 +379,10 @@ class Handler(BaseHTTPRequestHandler):
             raise Problem("missing", "There is nothing at this address.", "Open the start page.", 404)
         if self.headers.get_content_type() != "application/json":
             raise Problem("request", "Only JSON is accepted.", "Use the page to ask questions.", 415)
-        size = self.headers.get("Content-Length", "")
-        if not size.isdecimal() or int(size) > MAX_BODY:
+        if self.body is None:
             raise Problem("request", "The request is too large.", "Shorten the question, then send it.", 413)
         try:
-            body = json.loads(self.rfile.read(int(size)))
+            body = json.loads(self.body)
         except ValueError:
             body = None
         if not isinstance(body, dict):
