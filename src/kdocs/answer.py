@@ -79,7 +79,8 @@ PROMPTS["v7"] = _swap(
   it, or leave it out."""),
     ("evidence_ids must then include at least one excerpt from every version", "The claims must then cite at least one excerpt from every version"),
     ("one to three plain sentences, plus a command", "a few short claims, plus a command"),
-    ("In the answer, say", "In the claims, say"),
+    ('In the answer, say "the docs" instead of "the excerpts", and never write IDs.',
+     "In the claims, state the facts without saying where they come from, and never write IDs."),
 )
 
 
