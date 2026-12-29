@@ -32,6 +32,7 @@ Otherwise ship BM25 only.
 - R5 is `cross-encoder/ms-marco-MiniLM-L6-v2` on CPU, R6 is `Qwen3-Reranker-0.6B`. Each reorders hybrid's top 30 for each version.
 - A reranker is kept only if it raises search Recall@8 by at least 3 points over hybrid **and** adds at most 500 ms at p95 on CPU. If both pass, the one with the higher Recall@8 is used.
 - For R6, 5 questions are timed on CPU first. Over 3 seconds per question, it is still run once for its quality number but marked as too slow to ship.
+- Added after the first R5 run and before any repeat: that run gave Recall@8 83.6% (+3.6 points, 79.95% to 83.59%) and an added p95 of 552 ms, but a 1.2 GB download was running at the same time. R5 is timed three more times with nothing else running and no setting changed. The middle p95 of those three decides, whichever way it falls. All four runs stay in the log.
 - After R5 and R6 the search work stops. The best setup under these rules is used in Stage 5 even if Recall@10 is below 85%. That line was the author's stop rule for the first round, and the author lifted it after seeing R0 to R4.
 
 ## Judge
