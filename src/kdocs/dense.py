@@ -7,7 +7,7 @@ import sys
 import threading
 import time
 from collections import defaultdict
-from functools import cache
+from functools import cache, partial
 
 import numpy as np
 
@@ -27,8 +27,13 @@ def encoder(device=None):
 
     device = device or ("mps" if torch.backends.mps.is_available() else "cpu")
     dtype = torch.float32 if device == "cpu" else torch.float16
-    return SentenceTransformer(MODEL, revision=REVISION, device=device, model_kwargs={"dtype": dtype},
-                               processor_kwargs={"padding_side": "left"})
+    load = partial(SentenceTransformer, MODEL, revision=REVISION, device=device, model_kwargs={"dtype": dtype},
+                   processor_kwargs={"padding_side": "left"})
+    try:
+        return load(local_files_only=True)  # skips several seconds of online checks, and works offline
+    except OSError:
+        print("downloading the embedding model, 1.2 GB, only once", file=sys.stderr)
+        return load()
 
 
 def chunk_text(db, ids=None):

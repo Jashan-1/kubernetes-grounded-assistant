@@ -13,8 +13,22 @@ You need [uv](https://docs.astral.sh/uv/), git and an OpenAI API key.
 ```sh
 cp .env.example .env                # then put your own key in OPENAI_API_KEY
 uv run python -m kdocs.ingest       # downloads the docs at the pinned commits (about 290 MB) and builds the index (about 90 MB)
+uv run python -m kdocs.dense        # embeds every chunk: 22 minutes on an M3 Pro GPU, not measured on CPU
 ./ask "How do readiness probes work in 1.36?"
 ```
+
+A ready-made index, so the two build steps can be skipped, is not published yet.
+
+What it needs, measured from a fresh clone with empty caches on an Apple M3 Pro (2026-12-29):
+
+| | |
+|---|---|
+| Python packages | 220 MB download on a Mac, 333 MB on Linux (from the lock file, not installed there). About 860 MB on disk |
+| Embedding model | 1.2 GB, downloaded once by the first question. Took 4 minutes in this test |
+| Index | 89 MB, plus 20 MB of vectors |
+| Memory | Up to 2.9 GB with the Mac GPU, 4.1 GB on CPU |
+| One `./ask` from a cold start | 6 to 8 seconds, including the model call |
+| Search once warm | 39 ms at p50 on the Mac GPU, about 90 ms on CPU |
 
 If you were sent a key, put it in `.env` the same way. `GROQ_API_KEY` is only needed for configs that use a
 model on Groq; there are none yet. Every paid call is added to `experiments/spend.csv`.
@@ -56,7 +70,8 @@ To check one, look for its text in `git show <commit>:<file>`, with the commit f
 ## How it works
 
 1. **Resolve the version** with plain rules. "Stable since 1.33?" mentions 1.33 but does not ask for its docs.
-2. **Search** with BM25 in SQLite FTS5, limited to that version before ranking. The YAML example files and
+2. **Search** with BM25 in SQLite FTS5 and with local embeddings (Qwen3-Embedding-0.6B), each limited to that
+   version before ranking, then fuse the two rankings. The YAML example files and
    feature gate files that the results point to are added.
 3. **Ask the model.** It sees numbered pieces of evidence and returns an answer, the IDs that support it, and
    whether the docs support an answer at all.
@@ -114,9 +129,9 @@ uv run python -m kdocs.evaluate --config draft \
 | Path | Holds |
 |---|---|
 | `src/kdocs/ingest.py` | Download, parse, chunk, build the index |
-| `src/kdocs/versions.py`, `retrieve.py` | Version rules, search |
+| `src/kdocs/versions.py`, `retrieve.py`, `dense.py` | Version rules, keyword search, dense search and fusing |
 | `src/kdocs/answer.py`, `models.py` | Prompt, quotes, model calls, prices, spend |
-| `src/kdocs/evaluate.py`, `check_questions.py` | Logged runs, question checks |
+| `src/kdocs/evaluate.py`, `judge.py`, `retrieval.py`, `check_questions.py` | Logged runs, scoring, search experiments, question checks |
 | `configs/` | One file per setup. Choose one with `./ask --config <name>` |
 
 ## Credits
