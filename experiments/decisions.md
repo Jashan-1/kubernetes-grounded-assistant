@@ -277,3 +277,26 @@ Quality lines against Part 1: 56 correct, 48 supported. Targets: $0.0001137 per 
 - **What P2-7 is built on (written before running it):** no version has passed, so there is no passing "best version".
   P2-7 adds the reranker to P2-6, the version nearest to the quality line, and changes nothing else. It asks whether better
   chosen chunks win back the 7 correct answers lost by going from 16 chunks to 4.
+- **P2-7, reranker with 4 chunks: dropped.** 49 correct, 47 supported, 3 wrong refusals, $0.000245, p95 3,877 ms. It did not
+  win back the lost answers, and it was slower.
+
+### Checkpoint 4: no version meets the quality line, and none meets the cost target
+
+| Version | Correct (56) | Supported (48) | Wrong refusals (0) | Cost per question ($0.000114) | p95 (1,901 ms) |
+|---|---|---|---|---|---|
+| Part 1, average of two runs | 59 | 51 | 0 | $0.000569 | 3,802 ms |
+| P2-1 gpt-oss-120b, medium effort | 51, miss | 37, miss | 1, miss | $0.002013, miss | 2,021 ms, miss |
+| P2-2 low effort | 45, miss | 22, miss | 3, miss | $0.001853, miss | 1,460 ms, hit, not reliable |
+| P2-3 shorter answers | 53, miss | 36, miss | 2, miss | $0.002012, miss | 1,795 ms, hit |
+| P2-4a 8 chunks | 49, miss | 35, miss | 1, miss | $0.001296, miss | 1,392 ms, hit |
+| P2-4b 4 chunks | 49, miss | 42, miss | 2, miss | $0.000921, miss | 1,361 ms, hit |
+| P2-5 gpt-oss-20b | 45, miss | 35, miss | 1, miss | $0.000479, miss | 1,478 ms, hit |
+| P2-6 Luna, 4 chunks, short | 52, miss | 56, hit | 0, hit | $0.000229, miss | 3,408 ms, miss |
+| P2-7 with reranker | 49, miss | 47, miss | 3, miss | $0.000245, miss | 3,877 ms, miss |
+
+- Costs are without prompt caching. Every quote was exact and from the right version in every run.
+- There is no candidate, so there is no confirming second run.
+- **Cheaper hosts for the open model, public prices on 2026-12-29, nothing tested.** At the tokens of P2-4b, gpt-oss-120b
+  would cost about $0.000139 per question on DeepInfra ($0.037 in, $0.17 out per million, bf16; from its own page). That
+  is 24% of Part 1, just above the target. Near AI, CoreWeave and AkashML are slightly cheaper on OpenRouter ($0.000118 to
+  $0.000132) but list 4-bit weights. A host changes cost and speed, and should not be expected to fix quality.
