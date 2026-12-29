@@ -198,3 +198,46 @@ search, prompt or model, and no fixes for single questions.
 - **Support fell from 55 to 50** compared with P1-B.
 - **It raised the Part 2 cost target,** from about $0.000069 to $0.000114 per question, which makes that target easier to
   reach. It was chosen for quality, under a rule committed before the run.
+
+## The judge graded the same answers twice (2026-12-29)
+
+- The saved answers of the first P1-C run were graded again by the same judge. **3 of 70 correctness grades changed**
+  (d08, d76, d82) and 4 of 66 support grades (d06, d40, d41, d86). The author's limit was 5, so the judge keeps making
+  one call per grade. The second grades are in `experiments/judged/second/` and are not used in any score.
+- **All 3 went from correct to partly correct.** With the second grades P1-C has 55 correct, not 58, and would have
+  missed the 57 it needed. Support would be 52, not 50. The choice of Part 1 stands: the author decided beforehand that
+  neither this nor the second Part 1 run can change it.
+- Two identical Luna runs differed in 9 correctness grades, so roughly a third of that noise can come from the judge.
+
+## Rules for Part 2 (2026-12-29, committed before any Part 2 run)
+
+**The baseline** is the average of two Part 1 runs on the 70 questions: `1229-161457-p1c` with its first grades, and one
+more run. It gives the quality, the cost and the p95 that Part 2 is compared with.
+
+**The final test, "not worse".** Part 1 and Final run twice each on all 100 questions, and the averages are compared.
+Final passes only if it has:
+
+- at most 3 fewer correct in total, and at most 1 fewer on the 30 hidden questions;
+- at most 3 fewer fully supported answers;
+- 100% exact quotes and right versions;
+- no more wrong refusals, and no more answers to unanswerable questions.
+
+Only "correct" counts. Partly correct is reported too, with a paired bootstrap interval.
+
+**Experiments on the 70 questions.** A change is dropped if correct or fully supported falls more than 3 below the Part 1
+average. The best candidate is confirmed with a second run. The hidden questions are not used.
+
+Details the author did not spell out, settled here before the runs:
+
+- A change that passes on quality but is neither cheaper nor faster than the version before it is not kept.
+- P2-1 uses medium reasoning effort, Groq's middle setting, because Part 1 already uses low. Otherwise P2-2 would change
+  nothing. So P2-1 changes the model, the host and the effort. P2-1 and P2-2 together show the switch at equal effort.
+- "8 chunks, then 4" means 4 and then 2 per version for questions about several versions, halving both as before.
+- If gpt-oss-120b itself falls below the quality line, P2-2 to P2-4 still run on it, to find the settings that P2-6 needs.
+  A setting is then kept if correct and supported fall no more than 3 below P2-1. No version below the line against
+  Part 1 can become the candidate.
+- P2-6 is Luna with the prompt and chunk count kept by then. P2-7 is the best version so far with 4 chunks picked by the
+  MiniLM reranker from the top 30, on CPU.
+- The best candidate is the passing version that meets the most targets. If several do, the cheapest of them.
+- The wording for shorter answers (prompt v6) is committed now and not adjusted after seeing results.
+- Runs go one question at a time, with nothing else running.
