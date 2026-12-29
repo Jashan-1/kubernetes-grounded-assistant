@@ -1,0 +1,9 @@
+{"id": "ex1", "question": "How do readiness probes work?"}
+{"id": "ex2", "question": "How do readiness probes work in Kubernetes 1.36?"}
+{"id": "ex3", "question": "What changed for Pods between 1.35 and 1.38?"}
+{"id": "ex4", "question": "What does --anonymous-auth do on the API server?"}
+{"id": "ex5", "question": "Is the CPUManagerPolicyOptions feature gate stable, and since when?"}
+{"id": "ex6", "question": "Show me a Pod that writes a termination message"}
+{"id": "ex7", "question": "How does this work in Kubernetes 1.34?"}
+{"id": "ex8", "question": "What is the best pizza in Naples?"}
+{"id": "ex9", "question": "Why does \"kubectl apply\" say it's unchanged?"}
