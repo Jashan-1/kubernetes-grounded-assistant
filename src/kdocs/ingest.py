@@ -30,8 +30,9 @@ DB = ROOT / "data/index/kdocs.db"
 URL = "https://github.com/kubernetes/website.git"
 
 DOCS, EXAMPLES, INCLUDES = "content/en/docs/", "content/en/examples/", "content/en/includes/"
+SKEW_POLICY = "content/en/releases/version-skew-policy.md"  # the only page we use from outside those folders
 VERSIONS = ["1.35", "1.36", "1.37", "1.38"]
-LATEST_MINOR = 38  # `skew latestVersion` means this on every branch, as in their hugo.toml
+LATEST_MINOR = 38  # skew latest, prev, next and oldest count from this on every branch: `latest` in hugo.toml
 CHUNK_CHARS = 2000  # about 500 tokens of cleaned text
 UNIT_CHARS = 1500  # longer evidence units are cut
 ROW_CHARS = 4000  # a table row stays whole unless it is huge, such as the --feature-gates flag
@@ -74,7 +75,7 @@ def fetch(pins):
 
 def list_files(commit):
     """{path: blob sha}"""
-    out = git("ls-tree", "-r", "-z", commit, DOCS, EXAMPLES, INCLUDES).decode()
+    out = git("ls-tree", "-r", "-z", commit, DOCS, EXAMPLES, INCLUDES, SKEW_POLICY).decode()
     return {path: meta.split()[2] for meta, path in (e.split("\t") for e in out.split("\0") if e)}
 
 

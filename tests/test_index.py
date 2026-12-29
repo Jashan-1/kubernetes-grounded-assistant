@@ -2,11 +2,12 @@
 
 import json
 import random
+import tomllib
 import zlib
 
 import pytest
 
-from kdocs.ingest import MANIFEST, VERSIONS, read_blobs, sentences, units
+from kdocs.ingest import MANIFEST, SKEW_POLICY, VERSIONS, clean, read_blobs, sentences, units
 from kdocs.retrieve import bm25, connect, same_section, search
 
 
@@ -144,3 +145,32 @@ def test_version_tags_render_per_version_but_the_quote_stays_raw():
         (u,) = units(raw, version, {})
         assert u.text == f"Kubernetes {version} needs this and `<node-name>`."
         assert raw[u.start : u.end] == raw
+
+
+@pytest.mark.parametrize("version", VERSIONS)
+def test_skew_tags_match_the_website(version):
+    """layouts/shortcodes/skew.html counts from `latest` in hugo.toml, except for the current* names."""
+    commit = json.loads(MANIFEST.read_text())[version]["commit"]
+    (raw,) = read_blobs([f"{commit}:hugo.toml"]).values()
+    params = tomllib.loads(raw.decode())["params"]
+    latest, current = (int(params[k].removeprefix("v1.")) for k in ("latest", "version"))
+    assert f"1.{current}" == version
+    for tag, expected in {
+        "latestVersion": f"1.{latest}", "prevMinorVersion": f"1.{latest - 1}", '"prevMinorVersion"': f"1.{latest - 1}",
+        "oldestMinorVersion": f"1.{latest - 2}", "nextMinorVersion": f"1.{latest + 1}",
+        "latestVersionAddMinor -1": f"1.{latest - 1}", "currentVersion": f"1.{current}",
+        "currentVersionAddMinor 1": f"1.{current + 1}", "currentVersionAddMinor -3": f"1.{current - 3}",
+        'currentVersionAddMinor -1 "-"': f"1-{current - 1}",
+    }.items():
+        assert clean(f"{{{{< skew {tag} >}}}}".encode(), "sentence", version, {}) == expected, tag
+
+
+@pytest.mark.parametrize("version", VERSIONS)
+def test_version_skew_policy_is_indexed(db, version):
+    text = "\n".join(r[0] for r in db.execute(
+        "SELECT s.text FROM occurrences o JOIN sentences s USING (chunk_id) WHERE version = ? AND file = ?",
+        (version, SKEW_POLICY)))
+    minor = int(version.split(".")[1])
+    assert "`kubelet` may be up to three minor versions older than `kube-apiserver`" in text
+    assert f"`kubelet` is supported at {version}, 1.{minor - 1}, 1.{minor - 2}, and 1.{minor - 3}" in text
+    assert "(1.38, 1.37, 1.36)" in text  # the supported releases, the same on every branch
