@@ -38,17 +38,18 @@ def fts_query(question):
     return " OR ".join(f'"{w}"' for w in dict.fromkeys(words))
 
 
-def bm25(db, question, version, k=10, weights=(1.0, 1.0, 1.0)):
+def bm25(db, question, version, k=10, weights=(1.0, 1.0, 1.0), extras=False):
     """[(chunk_id, score)], best first. FTS5 gives better matches lower scores.
 
-    weights are for the context, body and identifiers columns.
+    weights are for the context, body and identifiers columns. extras: also search release dates and diagrams.
     """
     match = fts_query(question)
     if not match:
         return []
+    table = "fts_extras" if extras else "fts"
     # "+rowid" stops SQLite from re-running the match once per chunk id: 1.2 s becomes 3 ms
     return db.execute(
-        "SELECT rowid, bm25(fts, ?, ?, ?) AS score FROM fts WHERE fts MATCH ? "
+        f"SELECT rowid, bm25({table}, ?, ?, ?) AS score FROM {table} WHERE {table} MATCH ? "
         "AND +rowid IN (SELECT chunk_id FROM occurrences WHERE version = ?) ORDER BY score LIMIT ?",
         (*weights, match, version, k),
     ).fetchall()

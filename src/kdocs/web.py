@@ -24,7 +24,7 @@ from urllib.parse import quote as urlquote
 from kdocs import dense, models, system
 from kdocs.answer import KEY, PROMPTS, ProviderError, answer, load_config, quote_spans, raw_file, show
 from kdocs.evaluate import commit
-from kdocs.ingest import DB, MANIFEST, ROOT, VERSIONS
+from kdocs.ingest import DB, MANIFEST, MERMAID, ROOT, VERSIONS
 from kdocs.retrieve import connect, load
 from kdocs.versions import LATEST, MENTION, resolve
 
@@ -81,8 +81,6 @@ def github_link(repo, sha, file, first, last):
     return f"https://github.com/{repo}/blob/{sha}/{urlquote(file)}{plain}{lines}"
 
 
-MERMAID = re.compile(rb"^[ \t]*(`{3,}|~{3,})[ \t]*mermaid[^\n]*\n(.*?)^[ \t]*\1"
-                     rb"|\{\{[<%]\s*mermaid\s*[>%]\}\}(.*?)\{\{[<%]\s*/\s*mermaid\s*[>%]\}\}", re.S | re.M)
 PICTURE = re.compile(rb"!\[([^\]]*)\]\(\s*(/[^)\s]+)(?:\s+\"[^\"]*\")?\s*\)")
 
 
@@ -121,7 +119,7 @@ def kubernetes_sources(db, trace):
     found = []
     for version, file, sha, start, end, _ in quote_spans(db, [ids[i] for i in trace["evidence_ids"]]):
         heading = db.execute("SELECT c.context FROM occurrences o JOIN chunks c ON c.id = o.chunk_id WHERE o.version = ? "
-                             "AND o.file = ? AND o.start <= ? ORDER BY o.start DESC LIMIT 1", (version, file, start)).fetchone()
+                             "AND o.file = ? AND o.start <= ? AND o.end > ? ORDER BY o.start DESC LIMIT 1", (version, file, start, start)).fetchone()
         found.append(source(file, raw_file(db, sha), start, end, version, heading[0] if heading else "",
                             "kubernetes/website", pins[version]["commit"]))
     return found

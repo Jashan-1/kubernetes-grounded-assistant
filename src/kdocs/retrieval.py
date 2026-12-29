@@ -45,7 +45,7 @@ def without_headings(db):
     plain.execute("CREATE VIRTUAL TABLE fts USING fts5(context, body, identifiers, content='', tokenize='porter unicode61')")
     plain.execute("CREATE TABLE occurrences (chunk_id INTEGER, version TEXT)")
     plain.executemany("INSERT INTO fts(rowid, context, body, identifiers) VALUES (?, '', ?, ?)",
-                      ((i, b, identifiers(b, FLAG_DEFINITION)) for i, b in db.execute("SELECT id, search_text FROM chunks")))
+                      ((i, b, identifiers(b, FLAG_DEFINITION)) for i, b in db.execute("SELECT id, search_text FROM chunks WHERE id NOT IN (SELECT chunk_id FROM extras)")))
     plain.executemany("INSERT INTO occurrences VALUES (?, ?)", db.execute("SELECT chunk_id, version FROM occurrences"))
     plain.execute("CREATE INDEX occ ON occurrences(version, chunk_id)")
     return plain

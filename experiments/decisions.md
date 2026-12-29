@@ -717,3 +717,8 @@ judge is not reliable. No question is used to adjust the prompt after its run.
 There are no more model tests. After F2 the prompt, index, settings and code are frozen, committed and tagged `final`. Only then is
 the hidden file copied in, and its SHA-256 is checked before it is opened. Nothing in Final changes after that, whatever
 the hidden results are. The author says that no hidden question asks for a release or end-of-life date.
+
+**F2, before its run.** 54 new pieces: release dates, diagrams and picture descriptions. In the first build they shared the keyword table with everything
+else, which shifted all keyword scores a little and changed what Part 1 sends on 6 of 70 questions. They now have a keyword table of their
+own. With that, Part 1 sends exactly the same chunks as in its saved run on 70 of 70 questions, and needed text received is 89.3% with
+and without the new sources. 6 questions get a new piece. So the free checks pass.

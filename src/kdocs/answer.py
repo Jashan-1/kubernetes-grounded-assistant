@@ -267,7 +267,7 @@ def notes(resolved):
     return text
 
 
-def finder(db, search):
+def finder(db, search, extras=False):
     """How chunks are ranked: bm25, hybrid, or hybrid+rerank."""
     if search == "bm25":
         return None
@@ -275,7 +275,7 @@ def finder(db, search):
         raise ValueError(f"unknown search {search!r}")
     from kdocs import dense  # slow to import, and not needed for BM25 or an uncovered version
 
-    return partial(dense.find, db, rerank=search == "hybrid+rerank")
+    return partial(dense.find, db, rerank=search == "hybrid+rerank", extras=extras)
 
 
 def answer(db, question, config, purpose="ask"):
@@ -295,7 +295,7 @@ def answer(db, question, config, purpose="ask"):
                     f"{COVERED}.", [], "version_not_covered")
 
     k = config["chunks"] if len(resolved.versions) == 1 else config["chunks_multi"]
-    trace["chunks"] = search_all(db, question, resolved.versions, k, finder(db, config["search"]))
+    trace["chunks"] = search_all(db, question, resolved.versions, k, finder(db, config["search"], config.get("extras", False)))
     evidence, ids = show(load(db, trace["chunks"]))
     trace["retrieval_ms"] = (time.perf_counter() - started) * 1000
     declined = f"I could not find an answer to this in the Kubernetes {', '.join(resolved.versions)} docs."

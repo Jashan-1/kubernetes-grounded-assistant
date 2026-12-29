@@ -65,6 +65,7 @@ def build():
         CREATE TABLE kinds (id INTEGER, kind TEXT);
         CREATE TABLE occurrences (chunk_id INTEGER, version TEXT);
         CREATE TABLE versions (version TEXT PRIMARY KEY);
+        CREATE TABLE extras (chunk_id INTEGER PRIMARY KEY);  -- stays empty, bm25() and Dense read it
         CREATE VIRTUAL TABLE fts USING fts5(context, body, identifiers, content='', tokenize='porter unicode61');""")
     db.executemany("INSERT INTO versions VALUES (?)", main.execute("SELECT version FROM versions").fetchall())
     n = 0

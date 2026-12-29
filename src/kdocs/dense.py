@@ -74,14 +74,16 @@ class Dense:
         if [i for (i,) in db.execute("SELECT id FROM chunks ORDER BY id")] != self.ids.tolist():
             raise RuntimeError("dense.npz does not match the index, run python -m kdocs.dense")
         self.vectors = {d: shorten(data["vectors"][:, :d].astype(np.float32), d) for d in sizes}
-        self.rows = {}  # version -> real row numbers, so the version filter comes before ranking
+        self.rows = {}  # (version, with extras) -> real row numbers, so the filter comes before ranking
+        extra = [c for (c,) in db.execute("SELECT chunk_id FROM extras")]
         for (v,) in db.execute("SELECT version FROM versions"):
             of_v = [c for (c,) in db.execute("SELECT DISTINCT chunk_id FROM occurrences WHERE version = ?", (v,))]
-            self.rows[v] = np.flatnonzero(np.isin(self.ids, of_v))
+            self.rows[v, True] = np.flatnonzero(np.isin(self.ids, of_v))
+            self.rows[v, False] = np.flatnonzero(np.isin(self.ids, of_v) & ~np.isin(self.ids, extra))
 
-    def search(self, question, version, k, size=512):
+    def search(self, question, version, k, size=512, extras=False):
         q = shorten(self.model.encode(question, prompt_name="query").astype(np.float32), size)
-        rows = self.rows[version]
+        rows = self.rows[version, extras]
         scores = self.vectors[size][rows] @ q
         return self.ids[rows[np.argsort(-scores, kind="stable")[:k]]].tolist()
 
@@ -94,8 +96,9 @@ def fuse(*rankings):
     return sorted(score, key=score.get, reverse=True)  # ties keep BM25's order
 
 
-def hybrid(db, dense, question, version):
-    return fuse([c for c, _ in bm25(db, question, version, DEPTH)], dense.search(question, version, DEPTH))
+def hybrid(db, dense, question, version, extras=False):
+    return fuse([c for c, _ in bm25(db, question, version, DEPTH, extras=extras)],
+                dense.search(question, version, DEPTH, extras=extras))
 
 
 class Reranker:
@@ -125,10 +128,10 @@ _dense = cache(lambda: Dense(connect(), encoder()))
 _reranker = cache(lambda: Reranker(*RERANKER))
 
 
-def find(db, question, version, k, rerank=False):
+def find(db, question, version, k, rerank=False, extras=False):
     """The k best chunks. The models are loaded on first use and then kept."""
     with _lock:
-        ids = hybrid(db, _dense(), question, version)
+        ids = hybrid(db, _dense(), question, version, extras)
         return (_reranker().order(db, question, ids[:RERANK]) if rerank else ids)[:k]
 
 

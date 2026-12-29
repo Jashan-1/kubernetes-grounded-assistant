@@ -1,7 +1,7 @@
 {
   "versions": {
     "1.35": {
-      "files_indexed": 1983,
+      "files_indexed": 1984,
       "files_left_out": {
         "OWNERS": 2,
         "png": 11,
@@ -20,7 +20,7 @@
       "files_without_content": 57
     },
     "1.36": {
-      "files_indexed": 2098,
+      "files_indexed": 2099,
       "files_left_out": {
         "OWNERS": 2,
         "png": 11,
@@ -39,7 +39,7 @@
       "files_without_content": 69
     },
     "1.37": {
-      "files_indexed": 2175,
+      "files_indexed": 2176,
       "files_left_out": {
         "OWNERS": 2,
         "png": 11,
@@ -58,7 +58,7 @@
       "files_without_content": 70
     },
     "1.38": {
-      "files_indexed": 2235,
+      "files_indexed": 2236,
       "files_left_out": {
         "OWNERS": 2,
         "png": 11,
@@ -79,7 +79,8 @@
   },
   "chunks_total": 51334,
   "chunks_unique": 19285,
-  "unique_files": 3639,
+  "extra_chunks_unique": 54,
+  "unique_files": 3643,
   "unresolved_tags": [
     {
       "version": "1.35",

@@ -174,3 +174,22 @@ def test_version_skew_policy_is_indexed(db, version):
     assert "`kubelet` may be up to three minor versions older than `kube-apiserver`" in text
     assert f"`kubelet` is supported at {version}, 1.{minor - 1}, 1.{minor - 2}, and 1.{minor - 3}" in text
     assert "(1.38, 1.37, 1.36)" in text  # the supported releases, the same on every branch
+
+
+def test_extras_are_searched_only_when_asked(db):
+    """Part 1 must never see them. The dates are in one quote together with the release they belong to."""
+    extra = {c for (c,) in db.execute("SELECT chunk_id FROM extras")}
+    assert min(extra) == db.execute("SELECT COUNT(*) FROM chunks").fetchone()[0] - len(extra) + 1  # added last
+    question = "kubernetes 1.36 release schedule end of life date"
+    assert not extra & {c for c, _ in bm25(db, question, "1.36", 200)}
+    best = bm25(db, question, "1.36", 1, extras=True)[0][0]
+    (text,) = db.execute("SELECT text FROM sentences WHERE chunk_id = ?", (best,)).fetchone()
+    assert best in extra and 'endOfLifeDate: "2027-06-28"' in text and 'release: "1.36"' in text
+
+
+def test_diagrams_and_pictures_are_extras(db):
+    found = db.execute("SELECT c.context, c.search_text, o.file FROM extras e JOIN chunks c ON c.id = e.chunk_id "
+                       "JOIN occurrences o ON o.chunk_id = c.id").fetchall()
+    assert any(c.endswith("> Diagram") and "-->" in t for c, t, _ in found)
+    assert any(c.endswith("> Picture") and "alt=" in t for c, t, _ in found)
+    assert not any("/contribute/" in f or "classDef" in t for _, t, f in found)

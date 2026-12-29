@@ -105,7 +105,7 @@ def run(config_names, questions, changed, notes="", workers=1):
         for c in configs:
             f = files[c["name"]] = (RUNS / f"{rows[c['name']]['run_id']}.jsonl").open("w")
             f.write(json.dumps({"run_id": rows[c["name"]]["run_id"], "config": c}) + "\n")
-            if find := finder(connect(), c["search"]):
+            if find := finder(connect(), c["search"], c.get("extras", False)):
                 find("warm up", LATEST, 1)  # latency is measured warm, so loading the models does not count
         tasks = [(c, q) for i, q in enumerate(questions) for c in (configs if i % 2 == 0 else configs[::-1])]
         with ThreadPoolExecutor(workers) as pool:

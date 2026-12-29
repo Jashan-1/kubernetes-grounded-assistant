@@ -31,6 +31,7 @@ URL = "https://github.com/kubernetes/website.git"
 
 DOCS, EXAMPLES, INCLUDES = "content/en/docs/", "content/en/examples/", "content/en/includes/"
 SKEW_POLICY = "content/en/releases/version-skew-policy.md"  # the only page we use from outside those folders
+SCHEDULE = "data/releases/schedule.yaml"
 VERSIONS = ["1.35", "1.36", "1.37", "1.38"]
 LATEST_MINOR = 38  # skew latest, prev, next and oldest count from this on every branch: `latest` in hugo.toml
 CHUNK_CHARS = 2000  # about 500 tokens of cleaned text
@@ -75,7 +76,7 @@ def fetch(pins):
 
 def list_files(commit):
     """{path: blob sha}"""
-    out = git("ls-tree", "-r", "-z", commit, DOCS, EXAMPLES, INCLUDES, SKEW_POLICY).decode()
+    out = git("ls-tree", "-r", "-z", commit, DOCS, EXAMPLES, INCLUDES, SKEW_POLICY, SCHEDULE).decode()
     return {path: meta.split()[2] for meta, path in (e.split("\t") for e in out.split("\0") if e)}
 
 
@@ -396,6 +397,45 @@ def chunk(file_units, title):
         yield context, current
 
 
+# ---------- pieces that only a config with `extras = true` searches ----------
+
+MERMAID = re.compile(rb"^[ \t]*(`{3,}|~{3,})[ \t]*mermaid[^\n]*\n(.*?)^[ \t]*\1"
+                     rb"|\{\{[<%]\s*mermaid\s*[>%]\}\}(.*?)\{\{[<%]\s*/\s*mermaid\s*[>%]\}\}", re.S | re.M)
+STYLE = re.compile(r"^\s*(?:classDef|class|style|linkStyle|click|%%).*\n?", re.M)  # colours and links of a diagram
+FIGURE = re.compile(rb"\{\{[<%]\s*figure\b.*?[>%]\}\}", re.S)
+DESCRIBED = re.compile(rb'\b(?:alt|title|caption)\s*=\s*"[^"]{30,}"')
+RELEASE = re.compile(rb"^- endOfLifeDate:.*?(?=^-|^\w|\Z)", re.S | re.M)
+
+
+def extras(path, raw, found, title, version, gates):
+    """Yield (context, [units]) for release dates, diagrams and picture descriptions, which units() leaves out."""
+    if path == SCHEDULE:
+        for m in RELEASE.finditer(raw):
+            text = m[0].decode().strip()
+            release = re.search(r'^  release: "?([\d.]+)', text, re.M)[1]
+            yield (f"Kubernetes {release} release schedule > release date, patch releases, maintenance mode, end of life",
+                   [Unit(m.start(), m.start() + len(m[0].rstrip()), "code", text)])
+        return
+    if path.startswith(DOCS + "contribute/") or path == DOCS + "test.md":
+        return  # there, diagrams are only examples for writers
+    headings = [(u.start, u.text.lstrip("# ")) for u in found if u.kind == "heading"]
+
+    def context(at, what):
+        return " > ".join([title, *[name for start, name in headings if start < at][-1:], what])
+
+    for m in MERMAID.finditer(raw):
+        body = 2 if m[2] is not None else 3
+        parts = [trim(raw, a, b, "code") for a, b in cut(raw, *m.span(body), UNIT_CHARS)]
+        us = [Unit(a, b, "code", STYLE.sub("", raw[a:b].decode()).strip()) for a, b in parts]
+        if us := [u for u in us if any(c.isalnum() for c in u.text)]:
+            yield context(m.start(), "Diagram"), us
+    for m in FIGURE.finditer(raw):
+        us = [Unit(m.start() + d.start(), m.start() + d.end(), "sentence", clean(d[0], "sentence", version, gates))
+              for d in DESCRIBED.finditer(m[0])]
+        if us:
+            yield context(m.start(), "Picture"), us
+
+
 def process(job):
     """One file in one version -> its chunks. Runs in a worker process."""
     path, sha, raw, version, gates, used_by = job
@@ -405,16 +445,20 @@ def process(job):
         title = f"Feature gate > {title}"
     if used_by:
         title += f" > {used_by}"
-    found = units(raw, version, gates, api_page="/kubernetes-api/" in path, whole_file=not is_md)
+    found = [] if path == SCHEDULE else list(units(raw, version, gates, api_page="/kubernetes-api/" in path, whole_file=not is_md))
+    return version, path, sha, keyed(raw, chunk(found, title)), keyed(raw, extras(path, raw, found, title, version, gates))
+
+
+def keyed(raw, chunks):
     result = []
-    for context, us in chunk(found, title):
+    for context, us in chunks:
         start, end = us[0].start, us[-1].end
         body = "\n".join(u.text for u in us)
         rel = [(u.start - start, u.end - start, u.kind, u.text) for u in us]
         # identical raw text can render differently per version, so both are part of the identity
         key = hashlib.sha256(json.dumps([context, rel]).encode() + raw[start:end]).hexdigest()
         result.append((key, context, body, rel, start, end))
-    return version, path, sha, result
+    return result
 
 
 # ---------- links between files ----------
@@ -452,8 +496,11 @@ CREATE TABLE chunks (id INTEGER PRIMARY KEY, hash TEXT UNIQUE, context TEXT, sea
 CREATE TABLE occurrences (chunk_id INTEGER, version TEXT, file TEXT, sha TEXT, start INTEGER, end INTEGER);
 CREATE TABLE sentences (chunk_id INTEGER, n INTEGER, start INTEGER, end INTEGER, kind TEXT, text TEXT,
                         PRIMARY KEY (chunk_id, n)) WITHOUT ROWID;
+CREATE TABLE extras (chunk_id INTEGER PRIMARY KEY);  -- searched only when a config asks for them
 CREATE TABLE versions (version TEXT PRIMARY KEY, ref TEXT, commit_sha TEXT);
 CREATE VIRTUAL TABLE fts USING fts5(context, body, identifiers, content='', tokenize='porter unicode61');
+-- the same with the extras. A table of its own, because new rows change the score of every other row
+CREATE VIRTUAL TABLE fts_extras USING fts5(context, body, identifiers, content='', tokenize='porter unicode61');
 """
 
 CAMEL = re.compile(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])")
@@ -472,7 +519,7 @@ def identifiers(text, flag=FLAG):
 
 
 def indexable(path):
-    return path.endswith(".md") if not path.startswith(EXAMPLES) else not path.endswith((".png", ".svg"))
+    return path == SCHEDULE or path.endswith(".md") if not path.startswith(EXAMPLES) else not path.endswith((".png", ".svg"))
 
 
 def build():
@@ -512,20 +559,28 @@ def build():
     db.executemany("INSERT INTO versions VALUES (?,?,?)", [(v, p["ref"], p["commit"]) for v, p in pins.items()])
     db.executemany("INSERT INTO files VALUES (?,?)", ((s, zlib.compress(b)) for s, b in sorted(blobs.items())))
     ids, total, empty = {}, Counter(), Counter()
-    for version, path, sha, chunks in results:
-        if not chunks:
-            empty[version] += 1
+
+    def add(version, path, sha, chunks, tables):
         for key, context, body, rel, start, end in chunks:
             if key not in ids:
                 # only the row that defines a flag gets its token, or pages that mention it would outrank it
                 cid = ids[key] = len(ids) + 1
                 db.execute("INSERT INTO chunks VALUES (?,?,?,?)", (cid, key, context, body))
-                db.execute("INSERT INTO fts(rowid, context, body, identifiers) VALUES (?,?,?,?)",
-                           (cid, context, body, identifiers(f"{context}\n{body}", FLAG_DEFINITION)))
+                words = identifiers(f"{context}\n{body}", FLAG_DEFINITION)
+                for table in tables:
+                    db.execute(f"INSERT INTO {table}(rowid, context, body, identifiers) VALUES (?,?,?,?)", (cid, context, body, words))
                 db.executemany("INSERT INTO sentences VALUES (?,?,?,?,?,?)",
                                ((cid, n, *u) for n, u in enumerate(rel)))
             db.execute("INSERT INTO occurrences VALUES (?,?,?,?,?,?)", (ids[key], version, path, sha, start, end))
-            total[version] += 1
+
+    for version, path, sha, chunks, _ in results:
+        empty[version] += not chunks and path != SCHEDULE
+        total[version] += len(chunks)
+        add(version, path, sha, chunks, ("fts", "fts_extras"))
+    usual = len(ids)
+    for version, path, sha, _, chunks in results:  # last, so that they change no other chunk's id
+        add(version, path, sha, chunks, ("fts_extras",))
+    db.executemany("INSERT INTO extras VALUES (?)", ((i,) for i in range(usual + 1, len(ids) + 1)))
     db.execute("CREATE INDEX occ ON occurrences(version, chunk_id)")
     db.execute("CREATE INDEX ctx ON chunks(context)")
     db.commit()
@@ -537,7 +592,8 @@ def build():
         report["versions"][v] |= {"chunks": total[v], "files_without_content": empty[v]}
     report |= {
         "chunks_total": sum(total.values()),
-        "chunks_unique": len(ids),
+        "chunks_unique": usual,
+        "extra_chunks_unique": len(ids) - usual,
         "unique_files": len(blobs),
         "unresolved_tags": missing,
     }
