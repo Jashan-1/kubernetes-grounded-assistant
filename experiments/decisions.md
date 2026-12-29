@@ -123,3 +123,23 @@ New SHA-256 of `evaluations/dev.jsonl`:
 - R6 (Qwen3-Reranker-0.6B) is not kept. Recall@8 rose to 91.8% (+11.8 points), but it took 9.3 to 13.9 seconds per question on CPU, and 3.2 seconds at p50 on the Mac GPU.
 - **Search used from here on: hybrid (R2), without a reranker.** Search work stops here. Its Recall@10 of 81.5% is below the 85% first aimed for.
 - **Known limitation:** a fact in one or two lines of a long section on another topic can be missed. The example was "Why does kubectl apply say it's unchanged?": `tutorials/stateful-application/basic-stateful-set.md` explains that output in two lines of a section about deleting StatefulSets, which ranks 52nd in BM25 and 4,445th in dense search. That section is still not found. With hybrid search one smoke run answered from another page and the next said the docs do not explain the message, so it is not fixed. Searching by paragraph could fix this kind of miss. It was not tried.
+
+## 2026-12-29: Checkpoint 2, Luna against gpt-5.4-mini on the 70 development questions
+
+Runs `1229-155054-draft` (Luna) and `1229-155054-mini`. Same search, prompt v4 and chunk counts. Grades are from the
+judge (gpt-6.1-terra, prompt j1) and are **not yet compared with hand grades**.
+
+| | Luna | gpt-5.4-mini |
+|---|---|---|
+| Correct / partly correct / wrong | 53 / 13 / 4 | 52 / 14 / 4 |
+| Wrong refusals (of 64 answerable) | 0 | 0 |
+| Quotes fully support the answer (of 66 answered) | 48 | 50 |
+| Exact quotes, right versions (of 66 answered) | 66, 66 | 66, 66 |
+| Cost per question | $0.000341 | $0.002917 |
+| p50 / p95 | 1,871 / 3,451 ms | 2,098 / 3,321 ms |
+| Failed first tries, fixed by the retry | 0 | 1 (d56) |
+
+- **The rule committed before the run says Luna is Part 1:** gpt-5.4-mini needed 57 correct and got 52.
+- The models got different grades on 14 questions, 7 in favour of each.
+- One run each, so the noise between runs is not measured. A gap of 1 question is no evidence that either is better.
+- Part 1 is not frozen yet.
