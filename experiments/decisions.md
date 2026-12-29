@@ -20,7 +20,7 @@ wrote an answer. Its scores are compared with the hand grades.
 ## Part 1 model
 
 `gpt-6-luna` is a placeholder while building. The choice between it and `gpt-5.4-mini` is made at
-Checkpoint 2, on 30 development questions.
+Checkpoint 2, on all 70 development questions. (First planned on 30. Changed on 2026-12-29, before any run.)
 
 ## Hidden questions
 
@@ -38,6 +38,15 @@ These rules apply to every question, development and hidden.
   It is at most "partly correct".
 - An unnecessary but true note does not lower the grade.
 
+## Development questions are frozen
+
+70 questions, approved by the author at Checkpoint 1 on 2026-12-29, before any retrieval or model run on them.
+SHA-256 of `evaluations/dev.jsonl`:
+
+`c4e5b90848258f160e40c45613db45cf5a29cc6c00ee5fdb14990a801205a9bc`
+
+Last change before freezing: d84 only needs the name of the feature gate. The list of components is optional.
+
 # Findings before the baseline
 
 - **Search query plan, 2026-12-29.** One BM25 query with a version filter took 1,208 ms because SQLite
@@ -47,7 +56,7 @@ These rules apply to every question, development and hidden.
 
 ## Development questions (2026-12-29, before any retrieval experiment)
 
-`evaluations/dev.jsonl` holds 70 questions. An AI coding tool drafted them from the docs, not from the assistant's answers. The author reviews them at Checkpoint 1.
+`evaluations/dev.jsonl` holds 70 questions. An AI coding tool drafted them from the docs, not from the assistant's answers. The author reviewed them at Checkpoint 1.
 
 - Changed at the Checkpoint 1 review, before any run on these questions: d71 and d72 were added, 16 questions were replaced by d73 to d88, and d13 and d63 were removed. IDs are never reused.
 - The 16 replaced questions are d01, d02, d03, d05, d15, d16, d21, d25, d32, d38, d42, d44, d51, d55, d59 and d70. Some were close to hidden questions, and the author did not say which. They stay in the git history, but nothing may be run on them or tuned with them.
