@@ -44,6 +44,11 @@ PROMPTS["v5"] = PROMPTS["v4"].replace(_BEFORE, """- Before you reply, check ever
   shown in an excerpt whose ID is in evidence_ids. If one is not, add the ID of the excerpt that shows it, or leave
   it out of the answer.
 """ + _BEFORE)
+# v6 is v5 with shorter answers
+PROMPTS["v6"] = PROMPTS["v5"].replace("""- Answer directly and plainly in a few sentences. Include commands or YAML only when they help.
+""", """- Keep the answer short: one to three plain sentences, plus a command or YAML only when the question needs it. Give
+  every fact the question asks for, and leave out background and extras.
+""")
 
 
 class Output(BaseModel):
