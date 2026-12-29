@@ -63,8 +63,8 @@ To check one, look for its text in `git show <commit>:<file>`, with the commit f
 | Asks only about an uncovered version, such as 1.34 | Says it is not covered, without calling a model |
 | Mentions an uncovered version only as background | Answered for the version being asked about |
 | Is not answered by the docs | Says so, with empty `quotes`, because a quote that supports nothing would mislead |
-| The docs cover only part of the question | The model is told to answer that part and say what is missing (prompt v3, not measured yet) |
-| Asks broadly what changed | The model is told to say the list is not complete (prompt v3, not measured yet) |
+| The docs cover only part of the question | The model is told to answer that part and say what is missing (not measured yet) |
+| Asks broadly what changed | The model is told to say the list is not complete (not measured yet) |
 | The model cannot be reached | One retry, then an error in `answer`, empty `quotes` and exit code 1 |
 
 ## How it works
@@ -111,8 +111,8 @@ Model spend up to 2026-12-29 is $0.01.
 
 Known limits:
 
-- A fact in one or two lines of a long section on another topic can be missed. "Why does kubectl apply say it's
-  unchanged?" is declined for this reason, although the docs explain it.
+- A fact in one or two lines of a long section on another topic can be missed by the search. "Why does kubectl apply
+  say it's unchanged?" is not answered reliably for this reason, although the docs explain it.
 - Version rules are plain patterns. Unusual wording can still add or drop the "Not covered" note.
 - Images, and the few HTML, JSON and Python files in the docs, are not indexed. Counts are in
   `data/ingest_report.json`.

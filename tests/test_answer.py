@@ -104,6 +104,11 @@ def test_provider_failure_is_retried_once_then_raised(db, fake):
     assert A.answer(db, QUESTION, CONFIG)[1]["outcome"] == "answered"
 
 
+def test_evidence_ids_never_reach_the_user(db, fake):
+    fake(ok("E1") | {"answer": "Yes. [E1, E3] It works [E2] [E4]. See `[E]` and a[E1x]."})
+    assert A.answer(db, QUESTION, CONFIG)[0]["answer"] == "Yes. It works. See `[E]` and a[E1x]."
+
+
 def test_hybrid_search_reaches_the_answer_and_keeps_to_the_version(db, fake):
     fake(ok("E1"))
     result, trace = A.answer(db, QUESTION, CONFIG | {"search": "hybrid"})

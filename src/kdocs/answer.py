@@ -15,10 +15,11 @@ from kdocs.retrieve import citable, load, search_all
 from kdocs.versions import COVERED, resolve
 
 KEY = re.compile(r"\bg?sk[-_]\S+")  # providers may echo part of a key in an error, and errors are logged
+LEAKED_ID = re.compile(r"\s*\[E\d+(?:[\s,;]+E\d+)*\]")  # some models write IDs into the answer anyway
 MIN_QUOTE = 25  # shorter quotes are widened to include the unit next to them
 
 PROMPTS = {
-    "v3": """You answer questions about Kubernetes using only the documentation excerpts you are given.
+    "v4": """You answer questions about Kubernetes using only the documentation excerpts you are given.
 
 Rules:
 - Use only the excerpts. Never add facts from your own knowledge, even if you are sure.
@@ -35,7 +36,7 @@ Rules:
 - When asked broadly what changed or what is new, list what the excerpts show and say that the list is not complete.
 - In a feature gate file the current stage is the last entry, and fromVersion is when that stage began.
 - Answer directly and plainly in a few sentences. Include commands or YAML only when they help.
-- Do not mention excerpts or evidence IDs in the answer.""",
+- The user does not see the excerpts. In the answer, say "the docs" instead of "the excerpts", and never write IDs.""",
 }
 
 
@@ -220,4 +221,4 @@ def answer(db, question, config, purpose="ask"):
         return done(declined, [], "not_supported")
     trace["evidence_ids"] = out.evidence_ids
     quotes = build_quotes(db, [ids[i] for i in out.evidence_ids])
-    return done(out.answer.strip() + notes(resolved), quotes, "answered")
+    return done(LEAKED_ID.sub("", out.answer).strip() + notes(resolved), quotes, "answered")

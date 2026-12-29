@@ -1,7 +1,7 @@
 # Placeholder while building. The Part 1 model is chosen at Checkpoint 2.
 model = "gpt-6-luna"
 reasoning_effort = "low"
-prompt = "v3"
+prompt = "v4"
 search = "hybrid"       # bm25, hybrid or hybrid+rerank
 chunks = 8              # for a question about one version
 chunks_multi = 4        # per version, for a question about several
