@@ -169,3 +169,23 @@ def test_quotes_of_logged_answers_are_unchanged(db):
     for r in answered:
         _, ids = A.show(A.load(db, r["trace"]["chunks"]))
         assert A.build_quotes(db, [ids[i] for i in r["trace"]["evidence_ids"]]) == r["result"]["quotes"]
+
+
+def test_claims_without_a_valid_id_are_dropped(db, fake):
+    config = CONFIG | {"format": "claims"}
+    claim = lambda text, *ids: {"text": text, "evidence_ids": list(ids)}
+    fake({"claims": [claim("One.", "E1"), claim("Made up.", "E999"), claim("No ID."), claim("Two.", "[E2]", "E999")],
+          "not_found": "the date.", "supported": True})
+    result, trace = A.answer(db, QUESTION, config)
+    assert result["answer"].startswith("One. Two. I could not find this in the docs: the date.")
+    assert set(result) == {"answer", "quotes"} and trace["evidence_ids"] == ["E1", "E2"] and trace["claims"] == 4
+    assert not trace["failures"] and all(in_git(q) for q in result["quotes"])
+    # nothing valid is left, twice: decline
+    fake(*[{"claims": [claim("Made up.", "E999")], "not_found": "", "supported": True}] * 2)
+    result, trace = A.answer(db, QUESTION, config)
+    assert trace["outcome"] == "rejected_output" and result["quotes"] == [] and "Made up" not in result["answer"]
+
+
+def test_the_claims_prompt_only_changes_the_format():
+    assert "claims" in A.PROMPTS["v7"] and "claims" not in A.PROMPTS["v6"].replace("version claim", "")
+    assert A.PROMPTS["v7"].count("\n- ") == A.PROMPTS["v6"].count("\n- ")

@@ -1,0 +1,11 @@
+# P2-8: P2-3 with an answer made of claims. Each claim has its own evidence IDs, and code drops a claim without a valid one.
+model = "openai/gpt-oss-120b"
+reasoning_effort = "medium"
+prompt = "v7"
+format = "claims"
+search = "hybrid"       # bm25, hybrid or hybrid+rerank
+chunks = 16             # for a question about one version
+chunks_multi = 8        # per version, for a question about several
+max_output_tokens = 2000  # includes reasoning
+attempt_timeout_s = 20
+total_timeout_s = 40

@@ -51,11 +51,69 @@ PROMPTS["v6"] = PROMPTS["v5"].replace("""- Answer directly and plainly in a few 
 """)
 
 
+def _swap(text, *pairs):
+    for old, new in pairs:
+        if text.count(old) != 1:
+            raise ValueError(f"the prompt has changed: {old[:40]!r}")
+        text = text.replace(old, new)
+    return text
+
+
+# v7 is v6 for the claims format. Only the rules about the format differ.
+PROMPTS["v7"] = _swap(
+    PROMPTS["v6"],
+    ("""- evidence_ids: the IDs, such as "E3", of the excerpts that directly support your answer. Pick the few that
+  prove it, not everything related. Every claim in the answer needs one. Lines without an ID cannot be cited.
+""", """- claims: the answer as a list of short claims, in reading order. Each claim is one plain sentence with one fact. Its
+  evidence_ids are the IDs, such as "E3", of the few excerpts that prove all of that sentence. Lines without an ID cannot
+  be cited. A claim without a valid ID is deleted, and the claims that are left are joined into the answer.
+"""),
+    ('set supported to false, evidence_ids to [] and answer to "".', 'set supported to false, claims to [] and not_found to "".'),
+    ("""set supported to true, answer that part, and say plainly which part you could
+  not find in the documentation. Do not guess the missing part.""", """set supported to true, give claims for that part, and name the missing part in
+  not_found, in a few words such as "the default timeout". Do not guess it. If nothing is missing, set not_found to ""."""),
+    ("""Each must be
+  shown in an excerpt whose ID is in evidence_ids. If one is not, add the ID of the excerpt that shows it, or leave
+  it out of the answer.""", """Each must be
+  shown in an excerpt whose ID is in the evidence_ids of its claim. If one is not, add the ID of the excerpt that shows
+  it, or leave it out."""),
+    ("evidence_ids must then include at least one excerpt from every version", "The claims must then cite at least one excerpt from every version"),
+    ("one to three plain sentences, plus a command", "a few short claims, plus a command"),
+    ("In the answer, say", "In the claims, say"),
+)
+
+
 class Output(BaseModel):
     model_config = ConfigDict(extra="forbid")
     answer: str
     evidence_ids: list[str]
     supported: bool
+
+
+class Claim(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    text: str
+    evidence_ids: list[str]
+
+
+class Claims(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    claims: list[Claim]
+    not_found: str
+    supported: bool
+
+    def output(self, ids):
+        """The claims that have a valid ID, joined. The others are dropped."""
+        kept = []
+        for claim in self.claims:
+            valid = [i for i in (i.strip("[] ") for i in claim.evidence_ids) if i in ids]
+            if valid and claim.text.strip():
+                kept.append((claim.text.strip(), valid))
+        texts = [text for text, _ in kept]
+        answer = ("\n\n" if any("\n" in t for t in texts) else " ").join(texts)
+        if kept and self.not_found.strip():
+            answer += f" I could not find this in the docs: {self.not_found.strip().rstrip('.')}."
+        return Output(answer=answer, evidence_ids=[i for _, valid in kept for i in valid], supported=self.supported)
 
 
 class ProviderError(Exception):
@@ -140,12 +198,13 @@ def ask_model(question, versions, evidence, ids, config, trace, purpose):
                                     f"Question (about Kubernetes {', '.join(versions)}): {question}"},
     ]
     problem, fallback = None, None
+    form = Claims if config.get("format") == "claims" else Output
     for _ in range(2):
         left = deadline - time.monotonic()
         if left < 1:
             break
         try:
-            reply = models.call(config["model"], messages, Output.model_json_schema(), purpose=purpose,
+            reply = models.call(config["model"], messages, form.model_json_schema(), purpose=purpose,
                                 effort=config["reasoning_effort"], max_tokens=config["max_output_tokens"],
                                 timeout=min(left, config["attempt_timeout_s"]))
         except models.OPENAI_ERRORS as e:
@@ -155,10 +214,13 @@ def ask_model(question, versions, evidence, ids, config, trace, purpose):
         trace["calls"].append({"model": reply.model, "ms": reply.ms, "cost": reply.cost, **reply.usage,
                                "output_text": reply.text, **({"host": reply.host} if reply.host else {})})
         try:
-            out = Output.model_validate_json(reply.text)
+            out = form.model_validate_json(reply.text)
         except ValidationError:
             problem = "the reply is not valid JSON for the schema"
         else:
+            if form is Claims:
+                trace["claims"] = len(out.claims)
+                out = out.output(ids)
             out.evidence_ids = list(dict.fromkeys(i.strip("[] ") for i in out.evidence_ids))
             unknown = [i for i in out.evidence_ids if i not in ids]
             if not out.supported:
