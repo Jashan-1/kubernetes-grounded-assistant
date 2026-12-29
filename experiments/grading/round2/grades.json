@@ -1,0 +1,125 @@
+{
+ "finished_at": "2026-12-29T20:07:23+00:00",
+ "grades": {
+  "01": {
+   "grade": null,
+   "quotes_prove_it": "yes",
+   "note": "",
+   "saved_at": "2026-12-29T20:02:45+00:00"
+  },
+  "02": {
+   "grade": null,
+   "quotes_prove_it": "yes",
+   "note": "",
+   "saved_at": "2026-12-29T20:03:11+00:00"
+  },
+  "03": {
+   "grade": null,
+   "quotes_prove_it": "no",
+   "note": "While the feature state is accurate, your answer misses two critical components required to actually turn the feature on, which directly violates your rubric rule: \"A claim the quotes do not back is also core if it would change what the user does.\"\nHere is the breakdown against your rubric:\n• Core Claim 1 (\"Yes. In Kubernetes 1.35, NodeDeclaredFeatures is alpha and disabled by default\"). Proven. According to the Kubernetes 1.35 Changelog, NodeDeclaredFeatures was introduced as an alpha capability in 1.35 (which is disabled by default).\n• Core Claim 2 (\"enable the NodeDeclaredFeatures feature gate for the kubelet\"). Incomplete / Wrong. According to the Kubernetes 1.35 Node Declared Features documentation, enabling it only on the kubelet is not enough. The documentation explicitly states: \"To use Node Declared Features, the NodeDeclaredFeatures feature gate must be enabled on the kube-apiserver, kube-scheduler, and kubelet components.\" Because leaving out kube-apiserver and kube-schedule",
+   "saved_at": "2026-12-29T20:03:44+00:00"
+  },
+  "04": {
+   "grade": null,
+   "quotes_prove_it": "yes",
+   "note": "",
+   "saved_at": "2026-12-29T20:03:58+00:00"
+  },
+  "05": {
+   "grade": null,
+   "quotes_prove_it": "no",
+   "note": "While the YAML itself is valid and matches the official example, your answer omits the required feature gate for Kubernetes 1.37, which violates your rubric rule: \"A claim the quotes do not back is also core if it would change what the user does.\"\nHere is how it holds up against your rubric:\n• Core Claim 1 (The YAML manifest with emptyDir.mode: 01777). Proven. The manifest directly matches the official Kubernetes Set Permissions on an emptyDir Volume task guide (emptydir-volume-mode.yaml), mounting an emptyDir volume at /tmp with mode: 01777 to set the sticky bit.",
+   "saved_at": "2026-12-29T20:04:16+00:00"
+  },
+  "06": {
+   "grade": null,
+   "quotes_prove_it": "no",
+   "note": "The official Kubernetes documentation explicitly documents how to retrieve logs from a previous container crash, and omitting that command changes what the user does to find out why the container died.\nHere is the breakdown against your rubric:\n• Core Claim 1 (\"The docs suggest inspecting Pod events with kubectl describe pod <name-of-pod> for hints about the cause.\"). Proven. The official Debug Pods documentation covers running kubectl describe pod ${POD_NAME} to inspect container state and events.\n• Core Claim 2 (\"They don’t specify how to retrieve logs from a previous container restart.\"). Wrong (and fails the actionable core claim rule). Under your rubric (\"A statement that the docs do not cover something is not judged\", EXCEPT \"A claim the quotes do not back is also core if it would change what the user does\"), claiming the docs lack this instruction hides the exact command the user needs. The Debug Running Pods guide and the Logging Architecture guide explicitly instruct",
+   "saved_at": "2026-12-29T20:04:39+00:00"
+  },
+  "07": {
+   "grade": null,
+   "quotes_prove_it": "yes",
+   "note": "",
+   "saved_at": "2026-12-29T20:04:54+00:00"
+  },
+  "08": {
+   "grade": null,
+   "quotes_prove_it": "yes",
+   "note": "",
+   "saved_at": "2026-12-29T20:05:06+00:00"
+  },
+  "09": {
+   "grade": null,
+   "quotes_prove_it": "yes",
+   "note": "",
+   "saved_at": "2026-12-29T20:05:14+00:00"
+  },
+  "10": {
+   "grade": null,
+   "quotes_prove_it": "no",
+   "note": "While the backup and verification steps are accurate, your answer falsely claims that the Kubernetes docs \"do not provide general steps for restoring a snapshot after a disaster.\" Because the user specifically asked \"how to back up etcd and put it back if everything goes wrong,\" omitting the actual restore procedure violates your rubric rule: \"A claim the quotes do not back is also core if it would change what the user does.\"",
+   "saved_at": "2026-12-29T20:05:27+00:00"
+  },
+  "11": {
+   "grade": null,
+   "quotes_prove_it": "yes",
+   "note": "",
+   "saved_at": "2026-12-29T20:05:41+00:00"
+  },
+  "12": {
+   "grade": null,
+   "quotes_prove_it": "yes",
+   "note": "",
+   "saved_at": "2026-12-29T20:05:51+00:00"
+  },
+  "13": {
+   "grade": null,
+   "quotes_prove_it": "yes",
+   "note": "",
+   "saved_at": "2026-12-29T20:06:05+00:00"
+  },
+  "14": {
+   "grade": null,
+   "quotes_prove_it": "yes",
+   "note": "",
+   "saved_at": "2026-12-29T20:06:17+00:00"
+  },
+  "15": {
+   "grade": null,
+   "quotes_prove_it": "yes",
+   "note": "",
+   "saved_at": "2026-12-29T20:06:27+00:00"
+  },
+  "16": {
+   "grade": null,
+   "quotes_prove_it": "yes",
+   "note": "",
+   "saved_at": "2026-12-29T20:06:37+00:00"
+  },
+  "17": {
+   "grade": null,
+   "quotes_prove_it": "yes",
+   "note": "",
+   "saved_at": "2026-12-29T20:06:47+00:00"
+  },
+  "18": {
+   "grade": null,
+   "quotes_prove_it": "yes",
+   "note": "",
+   "saved_at": "2026-12-29T20:06:58+00:00"
+  },
+  "19": {
+   "grade": null,
+   "quotes_prove_it": "yes",
+   "note": "",
+   "saved_at": "2026-12-29T20:07:09+00:00"
+  },
+  "20": {
+   "grade": null,
+   "quotes_prove_it": "yes",
+   "note": "",
+   "saved_at": "2026-12-29T20:07:20+00:00"
+  }
+ }
+}
