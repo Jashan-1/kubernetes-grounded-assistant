@@ -16,7 +16,7 @@
         "tab": 105
       },
       "feature_gates": 440,
-      "chunks": 10320,
+      "chunks": 10335,
       "files_without_content": 57
     },
     "1.36": {
@@ -35,7 +35,7 @@
         "tab": 109
       },
       "feature_gates": 465,
-      "chunks": 12827,
+      "chunks": 13114,
       "files_without_content": 69
     },
     "1.37": {
@@ -54,7 +54,7 @@
         "tab": 109
       },
       "feature_gates": 498,
-      "chunks": 13425,
+      "chunks": 13729,
       "files_without_content": 70
     },
     "1.38": {
@@ -73,12 +73,12 @@
         "tab": 109
       },
       "feature_gates": 526,
-      "chunks": 13799,
+      "chunks": 14108,
       "files_without_content": 70
     }
   },
-  "chunks_total": 50371,
-  "chunks_unique": 18919,
+  "chunks_total": 51286,
+  "chunks_unique": 19243,
   "unique_files": 3638,
   "unresolved_tags": [
     {

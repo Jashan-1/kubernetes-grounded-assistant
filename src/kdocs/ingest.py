@@ -165,9 +165,28 @@ TAG_LINE = re.compile(rb"\s*(?:\{\{[<%][^{}]*[%>]\}\}\s*)+$")
 ROW = re.compile(rb"<tr\b.*?</tr>", re.S | re.I)
 METRIC = re.compile(rb'<div class="metric" .*?(?=<div class="metric" |\Z)', re.S)
 PROTECTED = re.compile(rb"\{\{.*?\}\}|`[^`]*`", re.S)
+TH = re.compile(rb"<th\b[^>]*>(.*?)</th>", re.S | re.I)
+MD_RULE = re.compile(rb"\s*\|?\s*:?-+:?\s*(\|\s*:?-*:?\s*)*$")
 SENTENCE_END = re.compile(rb"[.!?][\"')\]*_]*(?:</p>)?\s+(?=[A-Z0-9`\[{(*\"<_])")
 ABBREVIATION = re.compile(rb"(?:\b(?:e\.g|i\.e|etc|vs|cf|approx|incl|No)|(?:^|\s)\d+)\.$")
 EDGE_TAGS = re.compile(rb"(?:\s|</?(?:p|ul|ol|li|div|br|hr|span)\b[^>]*>)+")
+
+
+def cells(row):
+    """The cells of one Markdown or HTML table row."""
+    if b"<td" in row:
+        return re.split(rb"<td\b[^>]*>", row)[1:]
+    return re.split(rb"(?<!\\)\|", row.strip().removeprefix(b"|").removesuffix(b"|"))
+
+
+def row_text(row, headers, version, gates):
+    """`Field: x | Description: y`. Plain row text when the cells and headers do not line up."""
+    names = [clean(h, "table_row", version, gates) for h in headers]
+    values = [clean(c, "table_row", version, gates) for c in cells(row)]
+    if len(names) == len(values):
+        return " | ".join(f"{h}: {v}" if h else v for h, v in zip(names, values) if v)
+    text = clean(row, "table_row", version, gates)
+    return f"({' | '.join(h for h in names if h)}) {text}" if any(names) else text
 
 
 def sentences(raw, start, end):
@@ -198,8 +217,8 @@ def cut(raw, start, end, limit):
 
 
 def spans(raw, api_page):
-    """Yield (start, end, kind) for every piece of real content, in order."""
-    lines, pos = [], 0
+    """Yield (start, end, kind, table_headers) for every piece of real content, in order."""
+    lines, pos, headers = [], 0, []
     for line in raw.splitlines(keepends=True) if b"\r" not in raw else re.findall(rb"[^\n]*\n|[^\n]+$", raw):
         lines.append((pos, line))
         pos += len(line)
@@ -226,7 +245,7 @@ def spans(raw, api_page):
     if raw.startswith(b"---"):
         i = next((k + 1 for k in range(1, n) if lines[k][1].strip() == b"---"), 0)
         if b"\nstages:" in raw[: lines[i - 1][0]]:
-            yield 0, lines[i - 1][0] + 3, "front_matter"
+            yield 0, lines[i - 1][0] + 3, "front_matter", []
 
     while i < n:
         start, line = lines[i]
@@ -242,32 +261,38 @@ def spans(raw, api_page):
                 j += 1
             i = min(j + 1, n)
             if m[2] != b"mermaid":
-                yield start, lines[i - 1][0] + len(lines[i - 1][1]), "code"
+                yield start, lines[i - 1][0] + len(lines[i - 1][1]), "code", []
         elif HEADING.match(line):
-            yield start, start + len(line), "heading"
+            yield start, start + len(line), "heading", []
             i += 1
         elif s.startswith(b"<table"):
             close = raw.find(b"</table>", start)
             stop = close if close >= 0 else len(raw)
             i = max(skip_to(stop), i + 1)
             rows = [r.span() for r in ROW.finditer(raw, start, stop) if b"<td" in r[0]]
+            headers = TH.findall(raw, start, rows[0][0] if rows else stop)
             k = 0
             while k < len(rows):
                 a, b = rows[k]
                 if b'colspan="2"' in raw[a:b] and k + 1 < len(rows):  # a flag name, then its description
                     k += 1
                     b = rows[k][1]
-                yield a, b, "table_row"
+                yield a, b, "table_row", headers
                 k += 1
         elif b'<div class="metric" ' in line:
             stop = raw.find(b"\n#", start)
             stop = stop if stop >= 0 else len(raw)
             for r in METRIC.finditer(raw[start:stop]):
-                yield start + r.start(), start + r.end(), "table_row"
+                yield start + r.start(), start + r.end(), "table_row", []
             i = max(skip_to(stop), i + 1)
         elif s.startswith(b"|"):
-            if s.strip(b"|-: \t"):
-                yield start, start + len(line), "table_row"
+            if i + 1 < n and MD_RULE.match(lines[i + 1][1]):  # the header row, shown with every row below it
+                headers = cells(s)
+                i += 2
+                continue
+            if i == 0 or not lines[i - 1][1].strip().startswith(b"|"):
+                headers = []
+            yield start, start + len(line), "table_row", headers
             i += 1
         elif TAG_LINE.match(line):
             name = TAG.search(s.decode())
@@ -276,9 +301,9 @@ def spans(raw, api_page):
                 while i < n and b"/mermaid" not in lines[i][1]:
                     i += 1
             elif b"feature-state" in s and b"feature_gate_name" not in s:
-                yield start, start + len(line), "sentence"  # states the version itself
+                yield start, start + len(line), "sentence", []  # states the version itself
             else:
-                yield start, start + len(line), "context"
+                yield start, start + len(line), "context", []
         elif ITEM.match(line):
             field = FIELD.match(line) if api_page else None
             i += 1
@@ -290,13 +315,13 @@ def spans(raw, api_page):
             else:
                 while i < n and not breaks(lines[i][1]):
                     i += 1
-            yield start, lines[i - 1][0] + len(lines[i - 1][1]), "list_item"
+            yield start, lines[i - 1][0] + len(lines[i - 1][1]), "list_item", []
         else:
             i += 1
             while i < n and not breaks(lines[i][1]):
                 i += 1
             for a, b in sentences(raw, start, lines[i - 1][0] + len(lines[i - 1][1])):
-                yield a, b, "sentence"
+                yield a, b, "sentence", []
 
 
 def trim(raw, start, end, kind):
@@ -313,11 +338,11 @@ def trim(raw, start, end, kind):
 
 
 def units(raw, version, gates, api_page=False, whole_file=False):
-    source = [(0, len(raw), "code")] if whole_file else spans(raw, api_page)
-    for start, end, kind in source:
+    source = [(0, len(raw), "code", [])] if whole_file else spans(raw, api_page)
+    for start, end, kind, headers in source:
         for a, b in cut(raw, start, end, ROW_CHARS if kind == "table_row" else UNIT_CHARS):
             a, b = trim(raw, a, b, kind)
-            text = clean(raw[a:b], kind, version, gates)
+            text = row_text(raw[a:b], headers, version, gates) if headers else clean(raw[a:b], kind, version, gates)
             if any(c.isalnum() for c in text):
                 yield Unit(a, b, kind, text)
 

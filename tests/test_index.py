@@ -114,6 +114,18 @@ def test_sentence_splitting():
         "Use a tool, e.g. Helm.", "See `a. B` and {{< x text=\"Hi. You\" >}} now.", "Naïve café?", "Yes."]
 
 
+def test_table_rows_carry_their_headers_but_quotes_do_not():
+    md = b"| Name | Meaning |\n|---|:--|\n| `a` | one |\n| b | two \\| three |\n"
+    html = (b"<table>\n<thead><tr><th>Field</th><th>Description</th></tr></thead>\n"
+            b"<tr><td><code>x</code></td>\n<td>Does y.</td></tr>\n</table>\n")
+    rows = [(u.text, md[u.start : u.end]) for u in units(md, "1.38", {})]
+    assert rows == [("Name: `a` | Meaning: one", b"| `a` | one |"),
+                    ("Name: b | Meaning: two \\| three", b"| b | two \\| three |")]
+    (u,) = units(html, "1.38", {})
+    assert u.text == "Field: x | Description: Does y."
+    assert html[u.start : u.end] == b"<tr><td><code>x</code></td>\n<td>Does y.</td></tr>"
+
+
 def test_version_tags_render_per_version_but_the_quote_stays_raw():
     raw = b"Kubernetes {{< skew currentVersion >}} needs\nthis <node-name> and `<node-name>`."
     for version in ("1.35", "1.38"):
