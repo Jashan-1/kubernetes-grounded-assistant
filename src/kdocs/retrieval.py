@@ -50,7 +50,7 @@ def embed():
     """One 1,024-dimension vector per unique chunk, from the same title, headings and body that BM25 sees."""
     rows = connect().execute("SELECT id, context || char(10) || search_text FROM chunks ORDER BY id").fetchall()
     started = time.perf_counter()
-    vectors = encoder().encode([t for _, t in rows], batch_size=16, show_progress_bar=True).astype(np.float32)
+    vectors = encoder().encode([t for _, t in rows], batch_size=4, show_progress_bar=True).astype(np.float32)
     if not np.isfinite(vectors).all():
         sys.exit("some vectors are not finite, not saved")
     np.savez(DENSE, ids=np.array([i for i, _ in rows]), vectors=vectors)
