@@ -612,3 +612,39 @@ second). A second request counts as sent when the first is not done by the delay
 1,500, 2,000, 2,500 and 3,000 ms. The two logged requests were minutes apart. Two sent close together may be slow for the same reason,
 so real hedging can be worse than the estimate. For P2-15 the longest delay with an estimated p95 of 1,901 ms or less is used, because it
 costs least. If there is none, the one with the lowest estimated p95.
+
+### Results of S1 to S3 (2026-12-30): nothing is kept
+
+| | Needed text received, 8 chunks | 16 chunks | Search p50 / p95 | Index on disk | Peak memory |
+|---|---|---|---|---|---|
+| Today | 83.9% | 89.3% | 92 / 141 ms | 109 MB | 1,795 MB |
+| S1, small pieces | 83.1% | 88.8% | 105 / 167 ms | 168 MB | 1,805 MB |
+| S2, S1 plus boost | 83.1% | 88.8% | 105 / 167 ms | 168 MB | 1,805 MB |
+
+Needed at 16 chunks: 92.3%, or 89.3% at 8. Today's two figures came out the same as before, so the test itself holds. Index size
+is with vectors at 512 dimensions and half precision for all three. Memory is the whole process, mostly the embedding model.
+
+- **S1: failed.** 38,934 pieces, on average 125 tokens with their headings. At 16 chunks one question gained text (d27) and
+  one lost some (d68). At 8 chunks d69 gained and d68 lost. S1 also sends 11% more characters.
+- **S2: failed.** 18 of the 70 questions asked for one of the four kinds. The boost changed the order for 15 questions and the set of
+  16 chunks for 9, but the needed text received stayed the same for every question.
+- With today's search 9 questions miss some needed text at 16 chunks. 8 of them still miss some with S1. So the size of the
+  searched text is not the main reason.
+
+**S3: hedging misses 1,901 ms at every delay (estimate, nothing was sent).**
+
+| Delay | 16 chunks: p50 / p95 | Extra cost | 8 chunks: p50 / p95 | Extra cost |
+|---|---|---|---|---|
+| No second request | 1,992 / 3,716 ms | | 1,863 / 3,485 ms | |
+| 0 ms | 1,830 / 2,712 ms | 100% | 1,816 / 2,645 ms | 100% |
+| 1,000 ms | 1,992 / 3,033 ms | 100% | 1,863 / 3,425 ms | 100% |
+| 1,500 ms | 1,992 / 3,442 ms | 91% | 1,863 / 3,451 ms | 86% |
+| 2,000 ms | 1,992 / 3,716 ms | 44% | 1,863 / 3,485 ms | 41% |
+| 2,500 ms | 1,992 / 3,716 ms | 18% | 1,863 / 3,485 ms | 16% |
+| 3,000 ms | 1,992 / 3,716 ms | 9% | 1,863 / 3,485 ms | 12% |
+
+Hedging removes rare slow replies, but here the usual reply is slow too: in the four runs used, only 37% to 56% of questions finish within
+1,901 ms. The fastest model reply took 1,144 ms, so a second request sent after 1,000 ms cannot finish before about 2,100 ms.
+
+**By the rules above P2-14 does not run**, because no search change was kept. P2-15 is P2-14 with hedging, so it has nothing to
+build on, and the estimate says that it would miss the target anyway. This round cost $0.
