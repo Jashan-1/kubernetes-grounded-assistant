@@ -11,8 +11,12 @@
   <nav id="jump" aria-label="Answers"></nav>
 </header>
 <main id="main" hidden>
+  <section id="rule" hidden>
+    <h2>The rule: are the core claims proven?</h2>
+    <ul id="rule-lines"></ul>
+  </section>
   <h1 id="question"></h1>
-  <section>
+  <section id="must-have">
     <h2>Must-have points</h2>
     <ul id="points"></ul>
   </section>
@@ -24,7 +28,7 @@
     <h2 id="quotes-title"></h2>
     <div id="quotes"></div>
   </section>
-  <details>
+  <details id="meanings">
     <summary>What the marks mean</summary>
     <dl>
       <dt>Correct</dt><dd>It makes every must-have point, in any wording, and says nothing false about Kubernetes.</dd>
@@ -42,7 +46,7 @@
       <button data-value="partly"><kbd>2</kbd> Partly</button>
       <button data-value="wrong"><kbd>3</kbd> Wrong</button>
     </fieldset>
-    <fieldset id="quotes_prove_it"><legend>Quotes prove it?</legend>
+    <fieldset id="quotes_prove_it"><legend id="proof">Quotes prove it?</legend>
       <button data-value="yes"><kbd>Y</kbd> Yes</button>
       <button data-value="no"><kbd>N</kbd> No</button>
     </fieldset>

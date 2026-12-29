@@ -1,7 +1,8 @@
 """A local page for grading answers by hand, blind. Start it with ./grade, or ./grade <sheet name>.
 
 A sheet is a folder in experiments/grading:
-  sheet.json   what the page shows. It never says which system wrote an answer.
+  sheet.json   what the page shows. It never says which system wrote an answer. It is a list of answers, or
+               {"rule": text, "items": answers} for a sheet that asks only whether the core claims are proven.
   grades.json  the grades, saved after every click.
   key.json     which system wrote which answer. This server never opens it.
 """
@@ -32,7 +33,9 @@ class Refused(Exception):
 
 class Sheet:
     def __init__(self, folder):
-        self.items = json.loads((folder / "sheet.json").read_text(encoding="utf-8"))
+        sheet = json.loads((folder / "sheet.json").read_text(encoding="utf-8"))
+        self.items, self.rule = (sheet["items"], sheet["rule"]) if isinstance(sheet, dict) else (sheet, None)
+        self.marks = ["quotes_prove_it"] if self.rule else ["grade", "quotes_prove_it"]
         self.ids = {item["id"] for item in self.items}
         self.file = folder / "grades.json"
         self.lock = threading.Lock()
@@ -59,7 +62,7 @@ class Sheet:
 
     def finish(self):
         with self.lock:
-            missing = [i for i in sorted(self.ids) if not all(self.saved["grades"].get(i, {}).get(k) for k in ("grade", "quotes_prove_it"))]
+            missing = [i for i in sorted(self.ids) if not all(self.saved["grades"].get(i, {}).get(k) for k in self.marks)]
             if missing:
                 raise Refused(f"Not finished: a mark is missing on {', '.join(missing)}.")
             if not self.saved["finished_at"]:
@@ -96,7 +99,7 @@ class Handler(BaseHTTPRequestHandler):
             name, kind = STATIC[self.path]
             self.reply(200, (HERE / name).read_bytes(), kind)
         elif self.path == "/api/sheet":
-            self.reply(200, {"items": sheet.items, "max_note": MAX_NOTE, **sheet.saved})
+            self.reply(200, {"items": sheet.items, "marks": sheet.marks, "rule": sheet.rule, "max_note": MAX_NOTE, **sheet.saved})
         else:
             self.reply(404, {"error": "Not found."})
 

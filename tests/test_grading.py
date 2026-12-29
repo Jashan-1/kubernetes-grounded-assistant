@@ -100,3 +100,25 @@ def test_picking_is_even_repeatable_and_never_repeats_a_question():
     assert picked == make_sheet.pick(runs, 20, 7) != make_sheet.pick(runs, 20, 8)
     assert len({line["id"] for _, line in picked}) == 20
     assert sorted(sum(r == run for r, _ in picked) for run in runs) == [6, 7, 7]
+
+
+def test_a_core_sheet_needs_only_one_mark_and_shows_its_rule(sheet):
+    items = json.loads((sheet.folder / "sheet.json").read_text())
+    (sheet.folder / "sheet.json").write_text(json.dumps({"rule": "R", "items": items}))
+    core = grading.Sheet(sheet.folder)
+    assert core.rule == "R" and core.marks == ["quotes_prove_it"]
+    core.save(mark("01", grade=None))
+    with pytest.raises(grading.Refused, match="02"):
+        core.finish()
+    core.save(mark("02", grade=None, proof="no"))
+    core.finish()
+    assert core.saved["finished_at"]
+
+
+def test_a_core_sheet_is_half_supported_and_never_repeats_a_question():
+    runs = {r: [{"id": f"d{n:02}"} for n in range(40)] for r in ("v", "w", "x", "y", "z")}
+    supported = {(r, f"d{n:02}") for r in runs for n in range(40) if n % 4 or r == "z"}  # z has no unsupported answer
+    picked = make_sheet.pick_core(runs, supported, 20, 7)
+    assert picked == make_sheet.pick_core(runs, supported, 20, 7) and len({x["id"] for _, x in picked}) == 20
+    assert sum((r, x["id"]) in supported for r, x in picked) == 10
+    assert len({r for r, _ in picked}) == 5

@@ -1,8 +1,7 @@
 "use strict";
 // All text goes in through textContent, so nothing in an answer or a quote can become HTML.
 const $ = (id) => document.getElementById(id);
-const MARKS = ["grade", "quotes_prove_it"];
-let items, grades, finished, at = 0, asked = false, typing, queue = Promise.resolve();
+let MARKS, items, grades, finished, at = 0, asked = false, typing, queue = Promise.resolve();
 
 const el = (tag, text, props = {}) => Object.assign(document.createElement(tag), { textContent: text }, props);
 const gradeOf = (i) => (grades[items[i].id] ??= { grade: null, quotes_prove_it: null, note: "" });
@@ -73,7 +72,7 @@ function show(i) {
   asked = false;
   const item = items[at];
   $("question").textContent = item.question;
-  $("points").replaceChildren(...item.points.map((p) => el("li", p)));
+  $("points").replaceChildren(...(item.points ?? []).map((p) => el("li", p)));
   $("answer").textContent = item.answer;
   $("quotes-title").textContent = `Quotes (${item.quotes.length})`;
   $("quotes").replaceChildren(...item.quotes.map(quote));
@@ -87,7 +86,7 @@ function show(i) {
 }
 
 function choose(mark, value) {
-  if (finished) return;
+  if (finished || !MARKS.includes(mark)) return;
   gradeOf(at)[mark] = value;
   save();
   marks();
@@ -97,7 +96,7 @@ async function finish() {
   const missing = items.findIndex((_, i) => !done(i));
   if (missing >= 0) {
     show(missing);
-    return say(`Answer ${missing + 1} still needs both marks.`, true);
+    return say(`Answer ${missing + 1} still needs ${MARKS.length === 1 ? "a mark" : "both marks"}.`, true);
   }
   if (!asked) {
     asked = true;
@@ -114,7 +113,7 @@ async function finish() {
   }
 }
 
-for (const m of MARKS) for (const b of $(m).querySelectorAll("button")) b.onclick = () => choose(m, b.dataset.value);
+for (const m of ["grade", "quotes_prove_it"]) for (const b of $(m).querySelectorAll("button")) b.onclick = () => choose(m, b.dataset.value);
 $("back").onclick = () => show(at - 1);
 $("next").onclick = () => show(at + 1);
 $("finish").onclick = finish;
@@ -143,11 +142,17 @@ addEventListener("keydown", (e) => {
 });
 
 fetch("/api/sheet").then((r) => r.json()).then((data) => {
-  ({ items, grades, finished_at: finished } = data);
+  ({ items, grades, marks: MARKS, finished_at: finished } = data);
+  if (data.rule) {
+    $("rule-lines").append(...data.rule.split("\n").map((line) => el("li", line)));
+    $("proof").textContent = "Are the core claims proven?";
+    $("rule").hidden = false;
+    $("grade").hidden = $("must-have").hidden = $("meanings").hidden = true;
+  }
   $("note").maxLength = data.max_note;
   $("jump").append(...items.map((_, i) => el("button", i + 1, { onclick: () => show(i) })));
   $("main").hidden = $("bar").hidden = false;
   const next = items.findIndex((_, i) => !done(i));
   show(next < 0 ? 0 : next);
-  say(finished ? "This sheet is finished. The grades are locked." : "Keys: 1 2 3 for the grade, Y N for the quotes, ← → to move.");
+  say(finished ? "This sheet is finished. The grades are locked." : `Keys: ${data.rule ? "Y N for the mark" : "1 2 3 for the grade, Y N for the quotes"}, ← → to move.`);
 }, () => { $("progress").textContent = "The sheet could not be loaded. Is ./grade still running?"; });
