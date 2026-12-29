@@ -3,7 +3,10 @@ name = "kdocs"
 version = "0.1.0"
 description = "Kubernetes docs assistant that answers with exact, verified quotes"
 requires-python = ">=3.12"
-dependencies = []
+dependencies = [
+    "openai>=3.76.1",
+    "pydantic>=2.14.4",
+]
 
 [dependency-groups]
 dev = ["pytest"]

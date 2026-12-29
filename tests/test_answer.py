@@ -1,0 +1,111 @@
+"""The answer pipeline with a fake model, so these tests are free."""
+
+import json
+import subprocess
+
+import httpx
+import pytest
+
+from kdocs import answer as A
+from kdocs import models
+from kdocs.ingest import MANIFEST, ROOT, read_blobs
+from kdocs.retrieve import Chunk, Evidence, connect
+
+CONFIG = A.load_config("draft")
+QUESTION = "How do readiness probes work in 1.36?"
+
+
+@pytest.fixture(scope="module")
+def db():
+    return connect()
+
+
+@pytest.fixture
+def fake(monkeypatch):
+    """fake(reply, ...) makes the model return these in turn. An exception is raised instead."""
+    def install(*replies):
+        queue = list(replies)
+
+        def call(model, messages, schema, **kw):
+            r = queue.pop(0)
+            if isinstance(r, Exception):
+                raise r
+            text = r if isinstance(r, str) else json.dumps(r)
+            return models.Reply(text, model, {"input": 1, "output": 1}, 0.001, 1.0)
+
+        monkeypatch.setattr(models, "call", call)
+        return queue
+    return install
+
+
+def ok(*ids):
+    return {"answer": "Yes.", "evidence_ids": list(ids), "supported": True}
+
+
+def in_git(quote):
+    name = f"{json.loads(MANIFEST.read_text())[quote['version']]['commit']}:{quote['file']}"
+    return quote["text"].encode() in read_blobs([name])[name]
+
+
+def test_quotes_are_exact_and_neighbours_merge(db, fake):
+    fake(ok("E1", "E2", "[E3]"))
+    result, trace = A.answer(db, QUESTION, CONFIG)
+    assert trace["outcome"] == "answered" and len(result["quotes"]) < 3
+    for q in result["quotes"]:
+        assert set(q) == {"version", "file", "text"} and q["version"] == "1.36" and in_git(q)
+
+
+def test_comparison_quotes_every_version(db, fake):
+    fake(ok("E1"))
+    result, _ = A.answer(db, "Compare readiness probes in 1.35 and 1.38", CONFIG)
+    assert result["quotes"] and all(in_git(q) for q in result["quotes"])
+
+
+@pytest.mark.parametrize("bad", ["not json", ok("E999"), ok(), {"answer": "", "evidence_ids": ["E1"], "supported": True}])
+def test_bad_output_is_retried_once_then_declined(db, fake, bad):
+    fake(bad, ok("E1"))
+    result, trace = A.answer(db, QUESTION, CONFIG)
+    assert trace["outcome"] == "answered" and len(trace["failures"]) == 1 and trace["cost"] == 0.002
+    fake(bad, bad)
+    result, trace = A.answer(db, QUESTION, CONFIG)
+    assert trace["outcome"] == "rejected_output" and result["quotes"] == [] and "do not answer" in result["answer"]
+
+
+def test_unsupported_answer_never_shows_the_models_own_text(db, fake):
+    fake({"answer": "I know this one!", "evidence_ids": ["E1"], "supported": False})
+    result, _ = A.answer(db, "What is the best pizza in Naples?", CONFIG)
+    assert result["quotes"] == [] and "I know" not in result["answer"]
+
+
+def test_provider_failure_is_retried_once_then_raised(db, fake):
+    down = models.APIError("down, key sk-abc*123", request=httpx.Request("POST", "http://x"), body=None)
+    left = fake(down, down, ok("E1"))
+    with pytest.raises(A.ProviderError) as e:
+        A.answer(db, QUESTION, CONFIG)
+    assert "sk-" not in str(e.value.trace)
+    assert len(left) == 1
+    fake(down, ok("E1"))
+    assert A.answer(db, QUESTION, CONFIG)[1]["outcome"] == "answered"
+
+
+def test_uncovered_version_does_not_call_the_model(db, fake):
+    fake()
+    result, _ = A.answer(db, "How does this work in Kubernetes 1.34?", CONFIG)
+    assert "1.34 is not covered" in result["answer"] and result["quotes"] == []
+
+
+def test_short_quotes_are_widened(db):
+    unit = lambda n, a, b: Evidence(1, n, "sentence", "x", a, b)
+    chunk = Chunk(1, "", {}, [unit(0, 0, 60), unit(1, 61, 70)])
+    assert A.widen(chunk, chunk.units[1]) == (0, 70)
+    assert A.widen(chunk, chunk.units[0]) == (0, 60)
+
+
+def test_ask_prints_json_even_when_it_fails(tmp_path):
+    for args in (["--config", "nope", "hi"], [""]):
+        p = subprocess.run([ROOT / "ask", *args], cwd=tmp_path, capture_output=True, text=True)
+        out = json.loads(p.stdout)
+        assert p.returncode != 0 and out["quotes"] == [] and out["answer"].startswith("Error")
+    (tmp_path / "link").symlink_to(ROOT / "ask")
+    p = subprocess.run([tmp_path / "link", "pods in 1.34 \"quoted\" & 'odd' $x"], cwd=tmp_path, capture_output=True, text=True)
+    assert p.returncode == 0 and "not covered" in json.loads(p.stdout)["answer"]

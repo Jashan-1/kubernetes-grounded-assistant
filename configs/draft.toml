@@ -1,0 +1,9 @@
+# Placeholder while building. The Part 1 model is chosen at Checkpoint 2.
+model = "gpt-6-luna"
+reasoning_effort = "low"
+prompt = "v1"
+chunks = 8              # for a question about one version
+chunks_multi = 4        # per version, for a question about several
+max_output_tokens = 2000  # includes reasoning
+attempt_timeout_s = 20
+total_timeout_s = 40
