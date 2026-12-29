@@ -1,2 +1,8 @@
 # kubernetes-grounded-assistant
-A version-aware, citation-grounded RAG assistant for Kubernetes documentation (v1.35–v1.38), featuring hybrid BM25 + dense retrieval, SQLite-based indexing, Qwen3 embeddings, and verifiable source quotations.
+
+Answers Kubernetes questions from the official docs for versions 1.35 to 1.38, with exact quotes.
+
+Work in progress. Design choices and results will be added here as they are measured.
+
+Built with AI coding tools. Kubernetes documentation is © The Kubernetes Authors, licensed under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).

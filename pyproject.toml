@@ -1,0 +1,13 @@
+[project]
+name = "kdocs"
+version = "0.1.0"
+description = "Kubernetes docs assistant that answers with exact, verified quotes"
+requires-python = ">=3.12"
+dependencies = []
+
+[dependency-groups]
+dev = ["pytest"]
+
+[build-system]
+requires = ["uv_build"]
+build-backend = "uv_build"

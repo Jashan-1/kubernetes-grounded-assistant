@@ -221,3 +221,7 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Project data (rebuilt or downloaded, never committed)
+data/raw/
+data/index/
