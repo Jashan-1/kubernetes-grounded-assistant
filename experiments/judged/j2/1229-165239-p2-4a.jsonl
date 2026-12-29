@@ -1,0 +1,2 @@
+{"id": "d35", "j1": "yes", "support": {"reason": "The quotes support both backup methods and show the exact etcdctl command.", "grade": "yes", "judge": "gpt-6.1-terra"}}
+{"id": "d66", "j1": "yes", "support": {"reason": "The quote says Kubernetes 1.19 and newer receive approximately one year of patch support, which includes 1.36.", "grade": "yes", "judge": "gpt-6.1-terra"}}

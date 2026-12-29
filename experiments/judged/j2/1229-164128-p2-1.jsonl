@@ -1,0 +1,1 @@
+{"id": "d22", "j1": "partly", "support": {"reason": "The quotes support automatic cleanup after a configured TTL, including a one-hour TTL, and say unset TTLs do not trigger automatic deletion. They do not support the broader claim that Jobs are only removed through the TTL-after-finished controller.", "grade": "partly", "judge": "gpt-6.1-terra"}}

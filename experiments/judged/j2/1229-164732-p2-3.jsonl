@@ -1,0 +1,1 @@
+{"id": "d66", "j1": "yes", "support": {"reason": "The quote supports approximately one year of patch support for Kubernetes 1.36, which falls under the stated policy for versions 1.19 and newer.", "grade": "yes", "judge": "gpt-6.1-terra"}}

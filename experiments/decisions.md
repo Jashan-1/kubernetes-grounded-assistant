@@ -487,3 +487,8 @@ such a statement, in all ten compared runs. The other answers keep their first g
 - The quality line for support stays "no more than 3 below the average of the two Part 1 runs". If that average changes, the
   line moves with it.
 - Decisions already made on Part 1 are not reopened. Part 1 is frozen.
+
+**Result of the regrade.** Fully supported, prompt j1 to j2: Part 1 50 to 49 and 52 to 50, P2-1 37 and 37, P2-2 22 and 22, P2-3 36
+and 36, P2-4a 35 and 35, P2-4b 42 and 42, P2-5 35 to 34, P2-6 56 and 56, P2-7 47 to 44. 99 answers were graded again and 10
+changed: 8 went down and 2 went up. Part of that is the judge's own noise, since each grade is one call. Part 1's average is now
+49.5, so the line for support is **47**, not 48. The line for correct stays at 56. No version changes sides.
