@@ -107,6 +107,8 @@ def test_provider_failure_is_retried_once_then_raised(db, fake):
 def test_evidence_ids_never_reach_the_user(db, fake):
     fake(ok("E1") | {"answer": "Yes. [E1, E3] It works [E2] [E4]. See `[E]` and a[E1x]."})
     assert A.answer(db, QUESTION, CONFIG)[0]["answer"] == "Yes. It works. See `[E]` and a[E1x]."
+    fake(ok("E1") | {"answer": "Yes (E1, E3). It works【E1】【E2】 [E6–E16]. Set (E) and `f(E1x)`."})
+    assert A.answer(db, QUESTION, CONFIG)[0]["answer"] == "Yes. It works. Set (E) and `f(E1x)`."
 
 
 def test_hybrid_search_reaches_the_answer_and_keeps_to_the_version(db, fake):

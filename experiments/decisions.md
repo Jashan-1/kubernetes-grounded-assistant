@@ -241,3 +241,10 @@ Details the author did not spell out, settled here before the runs:
 - The best candidate is the passing version that meets the most targets. If several do, the cheapest of them.
 - The wording for shorter answers (prompt v6) is committed now and not adjusted after seeing results.
 - Runs go one question at a time, with nothing else running.
+
+- **Baseline from the two Part 1 runs:** 59 correct (58, 60), 51 fully supported (50, 52), $0.0005685 per question, p95
+  3,802 ms (3,601 and 4,003). So the targets are **$0.0001137 or less** per question and **1,901 ms or less** at p95,
+  and a change is dropped below 56 correct or 48 supported.
+- **One change to shared code before P2-1:** the Groq smoke test showed evidence IDs left in answers in forms the cleanup
+  missed, such as `(E1, E53)`. Eight answers in the two Part 1 runs had them too. The cleanup now removes these forms for
+  every system. It only touches ID labels in the answer text. Part 1 as tagged does not have it.

@@ -15,7 +15,7 @@ from kdocs.retrieve import citable, load, search_all
 from kdocs.versions import COVERED, resolve
 
 KEY = re.compile(r"\bg?sk[-_]\S+")  # providers may echo part of a key in an error, and errors are logged
-LEAKED_ID = re.compile(r"\s*\[E\d+(?:[\s,;]+E\d+)*\]")  # some models write IDs into the answer anyway
+LEAKED_ID = re.compile(r"\s*[\[(【]E\d+(?:[\s,;\-\u2011–]+E\d+)*[\])】]")  # some models write IDs into the answer anyway
 MIN_QUOTE = 25  # shorter quotes are widened to include the unit next to them
 
 PROMPTS = {
