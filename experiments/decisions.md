@@ -118,4 +118,8 @@ New SHA-256 of `evaluations/dev.jsonl`:
 - Hybrid (R2) beats BM25 (R0) by 15.0 points of Recall@5, 68.9% against 53.9%, so dense search is kept under the rule above.
 - 1,024 dimensions did not beat 512 on Recall@10 (71.0% against 73.4%), and BM25 without headings was worse (58.6% against 65.6%). Neither is used.
 - The best Recall@10 is 73.7% (R2), below the 85% the author set as the line for starting paid runs. Stage 5 has not started. The author decides the next step.
+- With the corrected gold list, hybrid scores 75.9% Recall@5, 79.9% Recall@8 and 81.5% Recall@10. Received recall is 83.9%.
+- R5 (MiniLM) is not kept. Recall@8 rose to 83.6% (+3.6 points), but the middle of three quiet runs added 546 ms at p95, over the 500 ms limit. Every question over 500 ms compares several versions. The 57 questions about one version stayed under 450 ms.
+- R6 (Qwen3-Reranker-0.6B) is not kept. Recall@8 rose to 91.8% (+11.8 points), but it took 9.3 to 13.9 seconds per question on CPU, and 3.2 seconds at p50 on the Mac GPU.
+- **Search used from here on: hybrid (R2), without a reranker.** Search work stops here. Its Recall@10 of 81.5% is below the 85% first aimed for.
 - **Known limitation:** "Why does kubectl apply say it's unchanged?" is declined although `tutorials/stateful-application/basic-stateful-set.md` shows and explains that output. The explanation is two lines inside a long section about deleting StatefulSets, which ranks 52nd in BM25 and 4,445th in dense search. Searching by paragraph could fix this kind of miss. It was not tried.

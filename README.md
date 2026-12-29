@@ -82,11 +82,11 @@ Rules that were fixed before the results they apply to are in
 
 | Part | State |
 |---|---|
-| Index, version rules, BM25 search, `./ask` | Working |
+| Index, version rules, hybrid search, `./ask` | Working |
 | Run log and spend ledger | Working. Runs that would take the total above $25 are refused |
 | Development questions | 70 written, with 164 gold texts checked against git |
 | Hidden questions | 30 written and kept outside this repository. Their SHA-256 is in `decisions.md` |
-| Retrieval experiments, including dense search | Not run |
+| Search | BM25 and dense search, fused. Recall@8 is 79.9% and Recall@10 is 81.5% on 64 development questions. Two rerankers were tried and were too slow |
 | Answer quality | Not measured |
 | Cheaper and faster version, with an open-weights model | Not started |
 
