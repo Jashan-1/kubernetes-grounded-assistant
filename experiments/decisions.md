@@ -722,3 +722,33 @@ the hidden results are. The author says that no hidden question asks for a relea
 else, which shifted all keyword scores a little and changed what Part 1 sends on 6 of 70 questions. They now have a keyword table of their
 own. With that, Part 1 sends exactly the same chunks as in its saved run on 70 of 70 questions, and needed text received is 89.3% with
 and without the new sources. 6 questions get a new piece. So the free checks pass.
+
+**F1, the claims read by hand (2026-12-30).** The author asked how many of the claims in Part 1 were false, and how many remain. The commit message
+"F1 passes" says the claims fall to 1. That is too low: the text pattern misses sentences such as "They do not provide the Istio setting".
+The pattern stays as it was, and this is the reading next to it. False means that the indexed docs do have it.
+
+| | Part 1, run p1c | Part 1, run part1 | F1 | F2 |
+|---|---|---|---|---|
+| Answers the pattern finds | 17 | 19 | 3 | 3 |
+| of these, our own fixed text for a version we do not have (d61, d62) | 2 | 2 | 2 | 2 |
+| of these, clearly false | 4 (d47, d53, d69, d76) | 4 (d33, d35, d50, d78) | 0 | 0 |
+| Found only by reading | d35, also false | not read in full | d64, d66, and arguably d08, d88 | d64, and arguably d66, d88 |
+| Real claims that remain | not counted | not counted | 3 to 5, none found false | 2 to 4, none found false |
+
+- F1 passes by its rule, which counts with the pattern (3, at most 5 allowed). By hand, with the two fixed texts included, it is 5 to 7, so a
+  stricter count could have failed it.
+- Softer wording is not a fix by itself. 25 different answers made such a claim in one of the two Part 1 runs. In F1, 2 of the 25 still get something
+  wrong that was in the text they received: d47 leaves out the `v1alpha1` version of the API group, and d33 says the index is given as a file.
+  In F2 it is 1 of the 25, d47. d85 is not one of the 25, but in F2 it also leaves out something it received (the gate is on by default).
+- d27, d35 and d88 are still not correct in F1 and F2, because the needed text was not received. "I did not find" is honest there, but the user still
+  does not get the answer: for d35 the docs do have the restore steps.
+- One F1 answer (d53) added a `--feature-gates` example that was not in its text. F2 did not repeat it.
+
+**F2, result: passes** (`1229-202653-f2`). 62 correct as labelled, 6 partly, 2 wrong, no wrong refusals, 67 of 67 quotes exact and from the right version,
+$0.000578 per question, p50 1,894 ms, p95 3,950 ms, no failures. With a corrected label for d66 it is 63.
+- d66 now gives the end-of-life date of 1.36, 2027-06-28, and quotes `schedule.yaml`. The label still says "decline", so it counts as wrong, and as one of
+  3 answers to questions labelled unanswerable (d64, d65, d66). The author decides about the label.
+- This does not show that F2 answers better than F1. 7 grades changed between the two runs, and 5 of those questions got exactly the same text (d08, d09,
+  d73, d75, d85), so that is run-to-run noise. What F2 adds for sure is d66.
+- F2 sent different text on 13 questions, not only the 6 with a new piece: 6 got the same chunks in another order, and d33 had one ordinary
+  chunk swapped, because the separate keyword table has slightly different scores. F1 sent exactly the text of Part 1 on all 70.
