@@ -1,0 +1,125 @@
+{
+ "finished_at": "2026-12-29T18:51:05+00:00",
+ "grades": {
+  "01": {
+   "grade": "partly",
+   "quotes_prove_it": "no",
+   "note": "No. Kubernetes 1.36 no longer includes the gitRepo volume driver; Kubernetes 1.35 was the last version to provide it. Use an emptyDir volume, populate it by cloning the repository in an init container, and mount that volume into the application container.",
+   "saved_at": "2026-12-29T18:39:31+00:00"
+  },
+  "02": {
+   "grade": "correct",
+   "quotes_prove_it": "yes",
+   "note": "",
+   "saved_at": "2026-12-29T18:39:42+00:00"
+  },
+  "03": {
+   "grade": "correct",
+   "quotes_prove_it": "yes",
+   "note": "",
+   "saved_at": "2026-12-29T18:41:07+00:00"
+  },
+  "04": {
+   "grade": "correct",
+   "quotes_prove_it": "yes",
+   "note": "",
+   "saved_at": "2026-12-29T18:41:31+00:00"
+  },
+  "05": {
+   "grade": "correct",
+   "quotes_prove_it": "yes",
+   "note": "",
+   "saved_at": "2026-12-29T18:41:56+00:00"
+  },
+  "06": {
+   "grade": "correct",
+   "quotes_prove_it": "yes",
+   "note": "",
+   "saved_at": "2026-12-29T18:42:25+00:00"
+  },
+  "07": {
+   "grade": "correct",
+   "quotes_prove_it": "yes",
+   "note": "",
+   "saved_at": "2026-12-29T18:47:59+00:00"
+  },
+  "08": {
+   "grade": "wrong",
+   "quotes_prove_it": "no",
+   "note": "The end-of-life dates are in data/releases/schedule.yaml in kubernetes/website, which we do not index. d66 is labelled unanswerable, but the date exists.",
+   "saved_at": "2026-12-29T18:45:26+00:00"
+  },
+  "09": {
+   "grade": "correct",
+   "quotes_prove_it": "yes",
+   "note": "",
+   "saved_at": "2026-12-29T18:46:16+00:00"
+  },
+  "10": {
+   "grade": "correct",
+   "quotes_prove_it": "yes",
+   "note": "",
+   "saved_at": "2026-12-29T18:46:41+00:00"
+  },
+  "11": {
+   "grade": "correct",
+   "quotes_prove_it": "yes",
+   "note": "",
+   "saved_at": "2026-12-29T18:47:16+00:00"
+  },
+  "12": {
+   "grade": "correct",
+   "quotes_prove_it": "yes",
+   "note": "",
+   "saved_at": "2026-12-29T18:47:53+00:00"
+  },
+  "13": {
+   "grade": "correct",
+   "quotes_prove_it": "yes",
+   "note": "",
+   "saved_at": "2026-12-29T18:48:40+00:00"
+  },
+  "14": {
+   "grade": "correct",
+   "quotes_prove_it": "yes",
+   "note": "",
+   "saved_at": "2026-12-29T18:49:06+00:00"
+  },
+  "15": {
+   "grade": "partly",
+   "quotes_prove_it": "yes",
+   "note": "Yes, the answer is technically accurate, though it can be made even more actionable by including the exact field path (spec.unhealthyPodEvictionPolicy) and patch command, which are defined in the Kubernetes API reference even if not shown as a patch command on the task page.\n\nVerification Against Kubernetes 1.38 Docs\n\n• Default Behavior (IfHealthyBudget): When spec.unhealthyPodEvictionPolicy is omitted, Kubernetes defaults to IfHealthyBudget. Running pods that are not yet Ready (such as pods in CrashLoopBackOff) can only be evicted if status.currentHealthy is at least equal to status.desiredHealthy. If the app is broken and below its desired healthy count, kubectl drain hangs indefinitely.\n• Recommended Fix (AlwaysAllow): Setting spec.unhealthyPodEvictionPolicy: AlwaysAllow on the PodDisruptionBudget treats running-but-unready pods as already disrupted and allows the Eviction API to evict them immediately during a node drain. This feature has been stable (GA) since Kubernetes 1.31 ",
+   "saved_at": "2026-12-29T18:49:52+00:00"
+  },
+  "16": {
+   "grade": "correct",
+   "quotes_prove_it": "yes",
+   "note": "",
+   "saved_at": "2026-12-29T18:50:10+00:00"
+  },
+  "17": {
+   "grade": "correct",
+   "quotes_prove_it": "yes",
+   "note": "",
+   "saved_at": "2026-12-29T18:50:24+00:00"
+  },
+  "18": {
+   "grade": "correct",
+   "quotes_prove_it": "yes",
+   "note": "",
+   "saved_at": "2026-12-29T18:50:36+00:00"
+  },
+  "19": {
+   "grade": "correct",
+   "quotes_prove_it": "yes",
+   "note": "",
+   "saved_at": "2026-12-29T18:50:48+00:00"
+  },
+  "20": {
+   "grade": "correct",
+   "quotes_prove_it": "yes",
+   "note": "",
+   "saved_at": "2026-12-29T18:51:02+00:00"
+  }
+ }
+}
