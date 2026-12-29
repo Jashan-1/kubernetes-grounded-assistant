@@ -300,3 +300,17 @@ Quality lines against Part 1: 56 correct, 48 supported. Targets: $0.0001137 per 
   would cost about $0.000139 per question on DeepInfra ($0.037 in, $0.17 out per million, bf16; from its own page). That
   is 24% of Part 1, just above the target. Near AI, CoreWeave and AkashML are slightly cheaper on OpenRouter ($0.000118 to
   $0.000132) but list 4-bit weights. A host changes cost and speed, and should not be expected to fix quality.
+
+## Last Part 2 round (2026-12-29, written before the sheet was made)
+
+One more round, at most $2 in total, then testing stops. Nothing becomes Final yet and Part 1 stays unchanged.
+
+**Hand grading against the judge.** 20 answers, mixed from Part 1 (`1229-163521-part1`), P2-3 (`1229-164732-p2-3`) and
+P2-6 (`1229-171232-p2-6`), in random order with seed 20261229. No question appears twice. Only answers that came with
+quotes are taken, because code grades the others and there is no judge to compare with. The page (`./grade`) shows no
+system name and no judge grade. The key is committed only after the grades are locked.
+
+How agreement is counted:
+- Grade: the same one of correct, partly or wrong.
+- Quotes prove it: yes matches the judge's "yes". No matches the judge's "partly" or "no".
+- If either one agrees on fewer than 16 of 20, stop and fix the judge, then apply the fix to every run we compare.

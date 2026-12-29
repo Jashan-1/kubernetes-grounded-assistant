@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grading</title>
+<link rel="stylesheet" href="/page.css">
+<script src="/page.js" defer></script>
+<body>
+<header>
+  <p id="progress" role="status">Loading…</p>
+  <nav id="jump" aria-label="Answers"></nav>
+</header>
+<main id="main" hidden>
+  <h1 id="question"></h1>
+  <section>
+    <h2>Must-have points</h2>
+    <ul id="points"></ul>
+  </section>
+  <section>
+    <h2>Answer</h2>
+    <p id="answer"></p>
+  </section>
+  <section>
+    <h2 id="quotes-title"></h2>
+    <div id="quotes"></div>
+  </section>
+  <details>
+    <summary>What the marks mean</summary>
+    <dl>
+      <dt>Correct</dt><dd>It makes every must-have point, in any wording, and says nothing false about Kubernetes.</dd>
+      <dt>Partly</dt><dd>It makes some of the points but not all, or it makes all of them and also says something false.</dd>
+      <dt>Wrong</dt><dd>It makes none of the points, or its main message goes against them.</dd>
+      <dt>Quotes prove it: Yes</dt><dd>The quotes back every main claim of the answer, whether or not the answer is correct.</dd>
+      <dt>Quotes prove it: No</dt><dd>At least one main claim is not backed by the quotes. Skip remarks about which version the answer is for, or about what was not found.</dd>
+    </dl>
+  </details>
+</main>
+<footer id="bar" hidden>
+  <div class="marks">
+    <fieldset id="grade"><legend>Grade</legend>
+      <button data-value="correct"><kbd>1</kbd> Correct</button>
+      <button data-value="partly"><kbd>2</kbd> Partly</button>
+      <button data-value="wrong"><kbd>3</kbd> Wrong</button>
+    </fieldset>
+    <fieldset id="quotes_prove_it"><legend>Quotes prove it?</legend>
+      <button data-value="yes"><kbd>Y</kbd> Yes</button>
+      <button data-value="no"><kbd>N</kbd> No</button>
+    </fieldset>
+    <label>Note (optional)<textarea id="note" rows="1"></textarea></label>
+    <div class="move">
+      <button id="back" aria-label="Previous answer">←</button>
+      <button id="next" aria-label="Next answer">→</button>
+      <button id="finish">Finish</button>
+    </div>
+  </div>
+  <p id="status" role="status"></p>
+</footer>
+</body>
+</html>
