@@ -30,6 +30,14 @@ Final on 2026-12-29, before any evaluation. SHA-256 of the file:
 
 `5ae3736acba8d8ed7c1d2d877053a1113d2fe2ccb209ae5c3011f47f6eecc5c3`
 
+## Grading (fixed 2026-12-29, before any answer was graded)
+
+These rules apply to every question, development and hidden.
+
+- An answer that contains a false claim about Kubernetes is not "correct", even if it has every must-have point.
+  It is at most "partly correct".
+- An unnecessary but true note does not lower the grade.
+
 # Findings before the baseline
 
 - **Search query plan, 2026-12-29.** One BM25 query with a version filter took 1,208 ms because SQLite
