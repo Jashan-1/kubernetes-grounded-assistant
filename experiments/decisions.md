@@ -446,3 +446,14 @@ our earlier runs, without the fee. The target is 20% of Part 1:
 | gpt-oss-120b, low effort | not estimated | 19% |
 | gpt-oss-20b, medium effort | 38% | 21% |
 | Gemma 4 26B A4B, assuming answers as long as Luna's | 71% | 31% |
+
+### P2-12 is not run (author's decision, 2026-12-30)
+
+Neither of its two models is tested with 16 chunks, because neither can meet the cost target of 20% of Part 1 at one million
+questions a month:
+
+- **Gemma 4 26B A4B:** about 71% of Part 1's cost on DeepInfra, assuming answers as long as Luna's. Its quality was never
+  measured.
+- **gpt-oss-20b:** about 38% on DeepInfra, with token counts from our own runs. Its quality was also far below the line: 45
+  correct and 35 supported in P2-5, where 56 and 48 are needed. That run used 4 chunks. With 16 it is not measured.
+- Renting a 24 GB GPU does not change this. At that volume none meets the target, whatever model it runs (table above).
