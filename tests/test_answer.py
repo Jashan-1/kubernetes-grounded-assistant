@@ -157,3 +157,13 @@ def test_ask_prints_json_even_when_it_fails(tmp_path):
     (tmp_path / "link").symlink_to(ROOT / "ask")
     p = subprocess.run([tmp_path / "link", "pods in 1.34 \"quoted\" & 'odd' $x"], cwd=tmp_path, capture_output=True, text=True)
     assert p.returncode == 0 and "not covered" in json.loads(p.stdout)["answer"]
+
+
+def test_quotes_of_logged_answers_are_unchanged(db):
+    """The frozen Part 1 run, rebuilt from the logged evidence IDs, gives the logged quotes byte for byte."""
+    rows = [json.loads(line) for line in (ROOT / "experiments/runs/1229-161457-p1c.jsonl").open()][1:]
+    answered = [r for r in rows if r["trace"]["evidence_ids"]]
+    assert len(answered) > 60
+    for r in answered:
+        _, ids = A.show(A.load(db, r["trace"]["chunks"]))
+        assert A.build_quotes(db, [ids[i] for i in r["trace"]["evidence_ids"]]) == r["result"]["quotes"]

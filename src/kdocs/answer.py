@@ -98,14 +98,17 @@ def widen(chunk, unit):
     return min(near.start, unit.start), max(near.end, unit.end)
 
 
-def build_quotes(db, picked):
-    """Exact raw text for the picked units. Neighbours in the same file become one quote."""
+def quote_spans(db, picked):
+    """[(version, file, sha, start, end, text)] for the picked units, in bytes of the raw file.
+
+    Neighbours in the same file become one quote.
+    """
     spans = {}
     for chunk, unit in picked:
         start, end = widen(chunk, unit)
         for version, (file, sha, at) in chunk.places.items():
             spans.setdefault((version, file, sha), []).append((at + start, at + end))
-    quotes = []
+    found = []
     for (version, file, sha), parts in sorted(spans.items()):
         raw = raw_file(db, sha)
         merged = []
@@ -114,8 +117,13 @@ def build_quotes(db, picked):
                 merged[-1][1] = max(merged[-1][1], end)
             else:
                 merged.append([start, end])
-        quotes += [{"version": version, "file": file, "text": raw[a:b].decode()} for a, b in merged]
-    return quotes
+        found += [(version, file, sha, a, b, raw[a:b].decode()) for a, b in merged]
+    return found
+
+
+def build_quotes(db, picked):
+    """Exact raw text for the picked units."""
+    return [{"version": v, "file": f, "text": text} for v, f, _, _, _, text in quote_spans(db, picked)]
 
 
 def ask_model(question, versions, evidence, ids, config, trace, purpose):
