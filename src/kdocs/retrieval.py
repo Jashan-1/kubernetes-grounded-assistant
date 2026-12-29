@@ -16,7 +16,7 @@ from datetime import datetime, timezone
 
 from kdocs.answer import raw_file
 from kdocs.check_questions import load as load_questions
-from kdocs.dense import MODEL, Dense, Reranker, encoder, hybrid
+from kdocs.dense import MODEL, RERANK, RERANKER, Dense, Reranker, encoder, hybrid
 from kdocs.evaluate import RUNS, commit, percentile, save_row
 from kdocs.ingest import FLAG_DEFINITION, ROOT, identifiers
 from kdocs.retrieve import bm25, connect, load, search_all
@@ -26,7 +26,6 @@ QUESTIONS = ROOT / "evaluations/dev.jsonl"
 TOP = 10
 METRICS = ("recall_5", "recall_8", "recall_10", "mrr_10", "received")
 CHUNKS, CHUNKS_MULTI = 8, 4  # what the assistant gives the model, for one version and per version for several
-RERANK = 30
 SETUPS = {
     "R0": "BM25 only",
     "R1": "Dense only, 512 dimensions",
@@ -36,7 +35,7 @@ SETUPS = {
     "R5": "Hybrid, top 30 reranked by ms-marco-MiniLM-L6-v2 on CPU, compared with R2",
     "R6": "Hybrid, top 30 reranked by Qwen3-Reranker-0.6B, compared with R2",
 }
-RERANKERS = {"R5": ("cross-encoder/ms-marco-MiniLM-L6-v2", "233902d25c440f23af6f7d6e94d2946bac0bee0a"),
+RERANKERS = {"R5": RERANKER,
              "R6": ("Qwen/Qwen3-Reranker-0.6B", "e61197ed45024b0ed8a2d74b80b4d909f1255473")}
 
 

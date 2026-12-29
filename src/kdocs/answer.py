@@ -5,6 +5,7 @@ import re
 import time
 import tomllib
 import zlib
+from functools import partial
 
 from pydantic import BaseModel, ConfigDict, ValidationError
 
@@ -172,6 +173,17 @@ def notes(resolved):
     return text
 
 
+def finder(db, search):
+    """How chunks are ranked: bm25, hybrid, or hybrid+rerank."""
+    if search == "bm25":
+        return None
+    if search not in ("hybrid", "hybrid+rerank"):
+        raise ValueError(f"unknown search {search!r}")
+    from kdocs import dense  # slow to import, and not needed for BM25 or an uncovered version
+
+    return partial(dense.find, db, rerank=search == "hybrid+rerank")
+
+
 def answer(db, question, config, purpose="ask"):
     """Returns ({answer, quotes}, trace). Raises ProviderError when the model cannot be reached."""
     started = time.perf_counter()
@@ -189,7 +201,7 @@ def answer(db, question, config, purpose="ask"):
                     f"{COVERED}.", [], "version_not_covered")
 
     k = config["chunks"] if len(resolved.versions) == 1 else config["chunks_multi"]
-    trace["chunks"] = search_all(db, question, resolved.versions, k)
+    trace["chunks"] = search_all(db, question, resolved.versions, k, finder(db, config["search"]))
     evidence, ids = show(load(db, trace["chunks"]))
     trace["retrieval_ms"] = (time.perf_counter() - started) * 1000
     declined = f"I could not find an answer to this in the Kubernetes {', '.join(resolved.versions)} docs."

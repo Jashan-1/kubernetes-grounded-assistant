@@ -2,6 +2,7 @@
 model = "gpt-6-luna"
 reasoning_effort = "low"
 prompt = "v3"
+search = "hybrid"       # bm25, hybrid or hybrid+rerank
 chunks = 8              # for a question about one version
 chunks_multi = 4        # per version, for a question about several
 max_output_tokens = 2000  # includes reasoning

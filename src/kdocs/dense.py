@@ -4,8 +4,10 @@
 """
 
 import sys
+import threading
 import time
 from collections import defaultdict
+from functools import cache
 
 import numpy as np
 
@@ -14,6 +16,8 @@ from kdocs.retrieve import bm25, connect
 
 MODEL, REVISION = "Qwen/Qwen3-Embedding-0.6B", "97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3"
 VECTORS = ROOT / "data/index/dense.npz"
+RERANKER = ("cross-encoder/ms-marco-MiniLM-L6-v2", "233902d25c440f23af6f7d6e94d2946bac0bee0a")
+RERANK = 30  # chunks per version that the reranker reads
 DEPTH, RRF = 50, 60  # chunks taken from each search before fusing, and the usual RRF constant
 
 
@@ -103,6 +107,18 @@ class Reranker:
             self.scores |= {cid: float(s) for (cid, _), s in zip(rows, scores)}
         self.ms += (time.perf_counter() - started) * 1000  # for the whole question, all versions
         return sorted(ids, key=lambda i: -self.scores[i])
+
+
+_lock = threading.Lock()  # one question at a time: the models are not safe to share between threads
+_dense = cache(lambda: Dense(connect(), encoder()))
+_reranker = cache(lambda: Reranker(*RERANKER))
+
+
+def find(db, question, version, k, rerank=False):
+    """The k best chunks. The models are loaded on first use and then kept."""
+    with _lock:
+        ids = hybrid(db, _dense(), question, version)
+        return (_reranker().order(db, question, ids[:RERANK]) if rerank else ids)[:k]
 
 
 if __name__ == "__main__":

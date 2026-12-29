@@ -12,7 +12,7 @@ from kdocs import models
 from kdocs.ingest import MANIFEST, ROOT, read_blobs
 from kdocs.retrieve import Chunk, Evidence, connect
 
-CONFIG = A.load_config("draft")
+CONFIG = A.load_config("draft") | {"search": "bm25"}  # fast. Hybrid has its own test below
 QUESTION = "How do readiness probes work in 1.36?"
 
 
@@ -102,6 +102,15 @@ def test_provider_failure_is_retried_once_then_raised(db, fake):
     assert len(left) == 1
     fake(down, ok("E1"))
     assert A.answer(db, QUESTION, CONFIG)[1]["outcome"] == "answered"
+
+
+def test_hybrid_search_reaches_the_answer_and_keeps_to_the_version(db, fake):
+    fake(ok("E1"))
+    result, trace = A.answer(db, QUESTION, CONFIG | {"search": "hybrid"})
+    assert trace["chunks"]["1.36"] != A.search_all(db, QUESTION, ["1.36"], CONFIG["chunks"])["1.36"]
+    assert {q["version"] for q in result["quotes"]} == {"1.36"} and all(in_git(q) for q in result["quotes"])
+    with pytest.raises(ValueError):
+        A.answer(db, QUESTION, CONFIG | {"search": "typo"})
 
 
 def test_every_retry_counts_in_cost_and_latency(db, monkeypatch):

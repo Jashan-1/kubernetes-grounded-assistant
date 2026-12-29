@@ -15,9 +15,10 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 
 from kdocs import models
-from kdocs.answer import ProviderError, answer, load_config
+from kdocs.answer import ProviderError, answer, finder, load_config
 from kdocs.ingest import ROOT
 from kdocs.retrieve import connect
+from kdocs.versions import LATEST
 
 LOG = ROOT / "experiments/experiment_log.csv"
 RUNS = ROOT / "experiments/runs"
@@ -81,6 +82,9 @@ def run(config_name, questions, changed, notes="", workers=1):
     RUNS.mkdir(parents=True, exist_ok=True)
     traces = []
     try:
+        if find := finder(connect(), config["search"]):
+            find("warm up", LATEST, 1)  # latency is measured warm, so loading the models does not count
+
         def one(q):
             try:
                 return q, *answer(connect(), q["question"], config, purpose=row["run_id"])
