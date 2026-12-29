@@ -259,3 +259,6 @@ Quality lines against Part 1: 56 correct, 48 supported. Targets: $0.0001137 per 
   tries failed on 5 questions, 4 of them with a Groq error 400 for unreadable output. The effort stays at medium. Another
   session used the computer during its first minute, so its times are not reliable. It was not repeated, because it had
   already failed on quality.
+- **P2-3, shorter answers: the setting is kept, the version is below the line.** 53 correct, 36 supported, 2 wrong
+  refusals, $0.001935, p95 1,795 ms. Against P2-1 that is +2 and -1, slightly cheaper and faster. The visible answers got
+  shorter, but 300 of the 404 output tokens per question are reasoning, so the saving is small.

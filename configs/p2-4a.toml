@@ -1,0 +1,10 @@
+# P2-4a: P2-3 with 8 chunks (4 per version for several).
+model = "openai/gpt-oss-120b"
+reasoning_effort = "medium"
+prompt = "v6"
+search = "hybrid"       # bm25, hybrid or hybrid+rerank
+chunks = 8              # for a question about one version
+chunks_multi = 4        # per version, for a question about several
+max_output_tokens = 2000  # includes reasoning
+attempt_timeout_s = 20
+total_timeout_s = 40
