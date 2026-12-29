@@ -40,3 +40,17 @@ def test_quotes_and_versions_are_checked_by_code():
 
 def test_answering_an_unanswerable_question_is_counted():
     assert score(QUESTION | {"answerable": False}, line("answered", ("1.38", "f.md", "text")))["answered_unanswerable"]
+
+
+def test_the_plainer_rule_is_used_only_for_statements_about_gaps():
+    from kdocs.judge import GAPS, SUPPORT, SUPPORT_GAPS
+
+    assert SUPPORT_GAPS != SUPPORT and "cannot be quoted" in SUPPORT_GAPS and "not found in the docs" not in SUPPORT_GAPS
+    for text in ["The docs don’t specify the exact command.", "The docs do **not** give a date.",
+                 "The docs say to drain it; they do not require emptying it.", "Whether you need it isn’t explained in the docs.",
+                 "No exact date is given in the documentation.", "I couldn’t find documentation about this.",
+                 "The docs show the command, but don’t explain how to find the revision."]:
+        assert GAPS.search(text), text
+    for text in ["The docs say probes do not support TLS.", "A Pod does not move. The docs say it restarts.",
+                 "The kubelet does not start when swap is on.", "It has not changed between these versions."]:
+        assert not GAPS.search(text), text

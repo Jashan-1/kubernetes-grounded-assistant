@@ -477,3 +477,13 @@ key was opened.
 
 **Found while grading.** The end-of-life date of 1.36 exists in `data/releases/schedule.yaml` of the website repository, which
 we do not index. Question d66 is labelled as having no answer in the docs. It stays as it is for the runs already done.
+
+**The judge did not always follow it (found 2026-12-30, key still closed).** In P2-6 d23 and P2-7 d81 the only thing it marked
+down was a statement about what the docs do not say. So support is graded again, with prompt `j2`, for every answer that has
+such a statement, in all ten compared runs. The other answers keep their first grade, and the first grades stay in
+`experiments/judged`. Correctness is not graded again. Prompt `j2` is also used for every later run.
+
+- The answers are chosen by the pattern `GAPS` in `src/kdocs/judge.py`, fixed before the regrade and without looking at grades.
+- The quality line for support stays "no more than 3 below the average of the two Part 1 runs". If that average changes, the
+  line moves with it.
+- Decisions already made on Part 1 are not reopened. Part 1 is frozen.
