@@ -23,7 +23,7 @@ from kdocs.versions import LATEST
 LOG = ROOT / "experiments/experiment_log.csv"
 RUNS = ROOT / "experiments/runs"
 COLUMNS = """run_id started_at git_commit status what_changed config model provider questions input_tokens output_tokens
-cost_per_question run_cost p50_ms p95_ms recall_at_5 correct quote_supported quote_exact version_correct wrong_refusals
+cost_per_question run_cost p50_ms p95_ms recall_at_5 correct quote_supported core_supported unbacked_extras quote_exact version_correct wrong_refusals
 wrong_answers_to_unanswerable failures notes""".split()
 # rough size of one question, only used to refuse a run before it starts
 ESTIMATE = {"input": 5000, "cached": 0, "cache_write": 0, "output": 800}

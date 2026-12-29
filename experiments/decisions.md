@@ -523,3 +523,33 @@ first prompt, j1, support would have failed too, with 15.
   each of them stays dropped whatever happens to support.
 - What does not hold yet: the support totals. Read them as the judge's own strict reading until it is fixed and checked again.
 - The hand grades were not changed after the key was opened.
+
+### New rule for quote support, and P2-8 (2026-12-30, committed before any run)
+
+**The rule was changed after the author's hand check found agreement on only 14 of 20 answers.** The author's new rule:
+
+- **Core supported:** every claim that answers the question is backed by the quotes. A direct consequence of a quote counts as
+  backed. An unbacked claim that would change what the user does counts as core.
+- **Extra details:** any other claim that the quotes do not back is counted separately. It does not change "core supported",
+  but it is always reported.
+- Statements that the docs do not cover something are not judged.
+
+The strict scores stay in the log as `quote_supported`. The new ones are `core_supported` and `unbacked_extras`. Old and new are
+always shown together. The judge (prompt `c1` in `src/kdocs/judge.py`) lists every claim with its kind and whether it is
+backed, and code decides from that list.
+
+**P2-8.** P2-3 with only the answer format changed: gpt-oss-120b on Groq, medium effort, 16 chunks. The model returns short
+claims, each with its evidence IDs. Code drops a claim without a valid ID and joins the rest. The prompt (v7) differs from v6
+only in the rules about the format. A part of the question that the docs do not answer goes in its own field, because such
+a statement has no quote and would always be dropped. Code adds it with fixed words. What `./ask` prints keeps its shape.
+
+- It is graded for correctness first. Below 56 correct it fails, and model experiments are over.
+- With 56 or more it also needs core support no more than 3 below the new average of the two Part 1 runs. If it passes both
+  marks it runs a second time.
+
+**Which runs get the new support grade:** both Part 1 runs, P2-3, P2-6 and P2-8.
+
+**Second hand check.** A new blind sheet with 20 answers from those five runs, about 10 that the judge marked core supported and
+10 that it did not, in random order. No question from the first sheet is used. The author marks only whether the core claims
+are proven. With at least 16 of 20 in agreement the new scores are used. Otherwise the judge is not fixed again: support is
+reported as not reliable, and Final is chosen by correctness and exact quotes.

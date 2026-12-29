@@ -10,7 +10,7 @@ BLOBS = {"abc:f.md": b"the exact text"}
 
 @pytest.fixture(autouse=True)
 def fake(monkeypatch):
-    monkeypatch.setattr(J, "ask", lambda prompt, output, content, purpose: {"grade": "yes", "reason": ""})
+    monkeypatch.setattr(J, "ask", lambda prompt, output, content, purpose: {"grade": "yes", "reason": "", "claims": []})
 
 
 def line(outcome, *quotes):
@@ -54,3 +54,24 @@ def test_the_plainer_rule_is_used_only_for_statements_about_gaps():
     for text in ["The docs say probes do not support TLS.", "A Pod does not move. The docs say it restarts.",
                  "The kubelet does not start when swap is on.", "It has not changed between these versions."]:
         assert not GAPS.search(text), text
+
+
+def test_only_core_claims_decide_core_support(monkeypatch):
+    claim = lambda kind, backed: {"claim": "c", "why": "w", "kind": kind, "backed": backed}
+    grade = lambda *claims: (monkeypatch.setattr(J, "ask", lambda *a: {"claims": list(claims)}), J.ask_core(QUESTION, "b", "t"))[1]
+    got = grade(claim("core", True), claim("extra", False), claim("extra", False), claim("not covered", False))
+    assert got["supported"] and got["unbacked_extras"] == 2
+    assert not grade(claim("core", True), claim("core", False))["supported"]
+    assert grade(claim("not covered", True))["supported"]  # nothing is left to prove
+    assert "{{< skew currentVersion >}}" in J.CORE and J.CORE_RULE in J.CORE
+
+
+def test_a_new_mark_keeps_the_old_ones(monkeypatch, tmp_path):
+    monkeypatch.setattr(J, "RUNS", tmp_path)
+    monkeypatch.setattr(J, "JUDGED", tmp_path / "judged")
+    monkeypatch.setattr(J, "read_blobs", lambda names: {n: b"text" for n in names})
+    run = line("answered", ("1.38", "f.md", "text")) | {"id": "x"}
+    (tmp_path / "r.jsonl").write_text("{}\n" + J.json.dumps(run) + "\n")
+    J.score_run({"x": QUESTION}, "r")
+    (s,) = J.score_run({"x": QUESTION}, "r", ["core"])
+    assert s["support"]["grade"] == "yes" and s["correct"] and s["core"]["supported"]
