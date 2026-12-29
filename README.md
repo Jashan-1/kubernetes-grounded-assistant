@@ -82,7 +82,7 @@ Rules that were fixed before the results they apply to are in
 |---|---|
 | Index, version rules, BM25 search, `./ask` | Working |
 | Run log and spend ledger | Working. Runs that would take the total above $25 are refused |
-| Development questions | 72 written, with 144 gold texts checked against git |
+| Development questions | 70 written, with 154 gold texts checked against git |
 | Hidden questions | 30 written and kept outside this repository. Their SHA-256 is in `decisions.md` |
 | Retrieval experiments, including dense search | Not run |
 | Answer quality | Not measured |

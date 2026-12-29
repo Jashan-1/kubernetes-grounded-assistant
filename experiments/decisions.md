@@ -47,10 +47,12 @@ These rules apply to every question, development and hidden.
 
 ## Development questions (2026-12-29, before any retrieval experiment)
 
-`evaluations/dev.jsonl` holds 72 questions. The first draft had 70; d71 and d72 were added at the Checkpoint 1 review. Both mention an old version only as background and ask about a covered one. The dense search rule above now applies to all 72, with the same thresholds. An AI coding tool drafted them from the docs, not from the assistant's answers. The author reviews them at Checkpoint 1.
+`evaluations/dev.jsonl` holds 70 questions. An AI coding tool drafted them from the docs, not from the assistant's answers. The author reviews them at Checkpoint 1.
 
+- Changed at the Checkpoint 1 review, before any run on these questions: d71 and d72 were added, 16 questions were replaced by d73 to d88, and d13 and d63 were removed. IDs are never reused.
+- The 16 replaced questions are d01, d02, d03, d05, d15, d16, d21, d25, d32, d38, d42, d44, d51, d55, d59 and d70. Some were close to hidden questions, and the author did not say which. They stay in the git history, but nothing may be run on them or tuned with them.
 - A question that names no version expects 1.38, the newest. A question about an uncovered version expects a decline, so its `versions` list is empty.
 - Gold texts of one question that share a `fact` number are alternatives: finding any one of them is enough. Different numbers are different facts, and a full answer needs each of them.
-- `grading` lists only the must-have points. Extra detail in `reference` is not required. Gold texts that supported only optional points (d26, d34, d37, d46) were removed, so retrieval is not scored on them. Quotes are checked separately, not through `grading`.
+- `grading` lists only the must-have points. Extra detail in `reference` is not required. Gold texts that supported only optional points (d26, d34, d37, d43, d46) were removed, so retrieval is not scored on them. Quotes are checked separately, not through `grading`.
 - Known before any run: the version rules read d62 ("go stable in kubernetes 1.39") as history, so 1.39 is not reported as uncovered. The assistant was not changed while the questions were written.
 - Fixed before Part 1 was frozen: for d71 and d72 the assistant would have added a "Not covered" note about an old version that was only background. The rule in `versions.py` is general and is tested on other sentences. d62 is still open.
