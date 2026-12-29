@@ -23,7 +23,7 @@ SOURCES = ("README.md", "pyproject.toml", "data/manifest.json", "experiments/dec
            "experiments/experiment_log.csv", "configs/", "src/", "reports/")
 LOG = "experiments/experiment_log.csv"
 MODEL, EFFORT, MAX_TOKENS, TIMEOUT = "gpt-6-luna", "low", 2000, 40
-TOP = 14  # chunks given to the model
+TOP, TOP_LOG = 14, 6  # chunks given to the model, and how many of them may be log rows
 UNIT_LINES, WINDOW = 15, 40  # longest piece of evidence, and the chunk size for files without a known structure
 DECLINED = "I could not find an answer to this in this project's files."
 
@@ -40,6 +40,8 @@ Rules:
 - Copy every number exactly as a cited excerpt shows it, and name the run ID it comes from when an excerpt gives one.
   Never calculate, round, estimate or predict a number. "not measured" means there is no result: say so.
 - README.md can be older than the decisions file and the experiment log. If they disagree, trust those two.
+- The decisions file is a diary, oldest first. A later section replaces an earlier one, so "not yet", "not frozen" and
+  "comes next" may be out of date. Leave such remarks out unless the question is about that moment.
 - A rule says what would happen. Report a decision only from an excerpt that states the decision.
 - Answer in simple, direct English, in a few sentences. Use only paragraphs, simple lists and `code`.
 - The user does not see the excerpts. Name the file instead, and never write IDs."""
@@ -56,6 +58,8 @@ def git(*args):
 
 
 def allowed(path):
+    if path.startswith("src/kdocs/web/"):  # the page's own words, such as "What failed?", would outrank real findings
+        return False
     return any(path.startswith(s) if s.endswith("/") else path == s for s in SOURCES)
 
 
@@ -187,13 +191,16 @@ def search(idx, question, k=TOP):
     db = sqlite3.connect(":memory:")
     db.execute("CREATE VIRTUAL TABLE fts USING fts5(context, body, identifiers, tokenize='porter unicode61')")
     db.executemany("INSERT INTO fts(rowid, context, body, identifiers) VALUES (?,?,?,?)", idx.rows)
-    found = db.execute("SELECT rowid FROM fts WHERE fts MATCH ? ORDER BY bm25(fts, 2.0, 1.0, 1.0) LIMIT ?", (match, k))
-    return [idx.chunks[n] for (n,) in found.fetchall()]
+    found = db.execute("SELECT rowid FROM fts WHERE fts MATCH ? ORDER BY bm25(fts, 2.0, 1.0, 1.0)", (match,))
+    ranked = [n for (n,) in found.fetchall()]
+    too_many = set([n for n in ranked if idx.chunks[n].file == LOG][TOP_LOG:])  # or the growing log crowds out the rest
+    return [idx.chunks[n] for n in sorted([n for n in ranked if n not in too_many][:k])]  # in file order: the decisions are a diary
 
 
 # ---------- answering ----------
 
 NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)?")
+RUN_ID = re.compile(r"\b\d{4}-\d{6}-\w[\w-]*")
 LIST_MARK = re.compile(r"^\s*\d+[.)]\s", re.M)
 
 
@@ -280,9 +287,9 @@ def answer(question):
             if not problem:
                 picked = [ids[i] for i in out.evidence_ids]
                 text = LEAKED_ID.sub("", out.answer).strip()
-                runs = [c.heading for c, _ in picked if c.file == LOG]
-                if missing := [r for r in dict.fromkeys(runs) if r not in text]:
-                    text += f"\n\nFrom the logged run{'s' * (len(missing) > 1)} {', '.join(f'`{r}`' for r in missing)}."
+                named = [r for c, _ in picked for u in c.units for r in RUN_ID.findall(f"{c.heading} {u[2]}")]
+                if numbers(text) and named and not RUN_ID.search(text):
+                    text += f"\n\nLogged runs named there: {', '.join(f'`{r}`' for r in dict.fromkeys(named))}."
                 return done(text, spans(idx, picked), "answered")
         trace["failures"].append(problem)
         messages = messages[:2] + [{"role": "assistant", "content": reply.text},

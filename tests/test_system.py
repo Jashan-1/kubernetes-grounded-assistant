@@ -106,6 +106,15 @@ def test_logged_numbers_name_their_run(fake):
     e = id_of(q, system.LOG, "run_id: 1229-155054-mini")
     fake(ok("It got 52 correct.", e))
     assert "`1229-155054-mini`" in system.answer(q)[0]
+    q = "Why Luna and not gpt-5.4-mini?"  # the section names its runs two lines above the cited one
+    fake(ok("It needed 57 correct and got 52.", id_of(q, "experiments/decisions.md", "needed 57 correct")))
+    assert system.answer(q)[0].endswith("Logged runs named there: `1229-155054-draft`, `1229-155054-mini`.")
+
+
+def test_the_model_reads_the_decisions_oldest_first():
+    found = system.search(system.index(HEAD), "Why Luna and not gpt-5.4-mini?")
+    at = [c.units[0][0] for c in found if c.file == "experiments/decisions.md"]
+    assert len(at) > 2 and at == sorted(at)
 
 
 def test_declines(fake):
