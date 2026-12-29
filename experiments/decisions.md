@@ -648,3 +648,6 @@ Hedging removes rare slow replies, but here the usual reply is slow too: in the 
 
 **By the rules above P2-14 does not run**, because no search change was kept. P2-15 is P2-14 with hedging, so it has nothing to
 build on, and the estimate says that it would miss the target anyway. This round cost $0.
+
+**Search work is over (2026-12-30, the author's decision).** The author agreed that S1, S2 and S3 failed. Search stays as in Part 1,
+and P2-14 and P2-15 do not run. What is left before choosing Final is the second hand check of quote support.
