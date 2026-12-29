@@ -12,7 +12,7 @@ from functools import cache, partial
 import numpy as np
 
 from kdocs.ingest import ROOT
-from kdocs.retrieve import bm25, connect
+from kdocs.retrieve import bm25, connect, missing
 
 MODEL, REVISION = "Qwen/Qwen3-Embedding-0.6B", "97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3"
 VECTORS = ROOT / "data/index/dense.npz"
@@ -69,6 +69,8 @@ def shorten(vectors, size):
 
 class Dense:
     def __init__(self, db, model, sizes=(512,)):
+        if not VECTORS.exists():
+            raise missing("The search vectors are", "kdocs.dense")
         data = np.load(VECTORS)
         self.model, self.ids = model, data["ids"]
         if [i for (i,) in db.execute("SELECT id FROM chunks ORDER BY id")] != self.ids.tolist():

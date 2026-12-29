@@ -5,7 +5,7 @@ import sys
 
 import pytest
 
-from kdocs import cli
+from kdocs import cli, retrieve
 from kdocs.answer import load_config
 
 
@@ -19,5 +19,12 @@ def test_bad_input_still_prints_json(monkeypatch, capsys, args):
     assert out["answer"].startswith("Error: ") and out["quotes"] == []
 
 
-def test_final_has_the_settings_that_were_tested_as_f2():
-    assert load_config("final") | {"name": ""} == load_config("f2") | {"name": ""}
+def test_missing_index_names_the_command(monkeypatch, capsys, tmp_path):
+    monkeypatch.setattr(sys, "argv", ["ask", "What is a Pod?"])
+    monkeypatch.setattr(cli, "connect", lambda: retrieve.connect(tmp_path / "none.db"))
+    assert cli.main() == 1
+    assert "uv run python -m kdocs.setup" in json.loads(capsys.readouterr().out)["answer"]
+
+
+def test_final_has_the_settings_that_were_tested_as_f3():
+    assert load_config("final") | {"name": ""} == load_config("f3") | {"name": ""}

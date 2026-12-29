@@ -5,7 +5,7 @@ quotes, copied from the docs by code. The model never writes a quote.
 
 **Status (2026-12-30): the final version is not frozen yet, and the 30 hidden questions have not been run.**
 `./ask` runs the version that will be frozen, `configs/final.toml`: `gpt-6-luna`, hybrid search and 16 chunks. It is Part 1 (git tag
-`part1`) with two changes. Part 2 had to cost at most a fifth of
+`part1`) with three changes. Part 2 had to cost at most a fifth of
 Part 1 and have at most half its p95 time, without losing quality. Nine setups were tried and none did it.
 See [Results](#results).
 
@@ -17,15 +17,21 @@ You need [uv](https://docs.astral.sh/uv/), git, an OpenAI API key and about 4 GB
 git clone https://github.com/Jashan-1/kubernetes-grounded-assistant.git
 cd kubernetes-grounded-assistant
 cp .env.example .env                # then put your own key in OPENAI_API_KEY
-uv run python -m kdocs.ingest       # downloads the docs at the pinned commits (about 290 MB) and builds the index (about 100 MB)
-uv run python -m kdocs.dense        # downloads the embedding model and embeds every chunk: 26 minutes on an M3 Pro GPU, not measured on CPU
+uv run python -m kdocs.setup        # downloads the ready-made index (78 MB), checks its SHA-256, and downloads the embedding model (1.2 GB)
 ./ask "How do readiness probes work in 1.36?"
 ```
 
-Run the two build steps once, in this order. `./ask` works from any folder, for example `/path/to/kubernetes-grounded-assistant/ask "..."`.
+`./ask` works from any folder, for example `/path/to/kubernetes-grounded-assistant/ask "..."`.
 Put the question in quotes. `./ask --config part1 "..."` runs Part 1 instead.
 
-A ready-made index, so the two build steps can be skipped, is not published yet. A rebuilt index has exactly the same text, but its vectors
+**The ready-made index is not published yet, so until then use the full rebuild.** To build the index yourself, replace the `kdocs.setup` line with these two, in this order:
+
+```sh
+uv run python -m kdocs.ingest       # downloads the docs at the pinned commits (about 290 MB) and builds the index (about 100 MB)
+uv run python -m kdocs.dense        # downloads the embedding model and embeds every chunk: 26 minutes on an M3 Pro GPU, not measured on CPU
+```
+
+The ready-made index is the exact one used for the results below. A rebuilt index has exactly the same text, but its vectors
 differ very slightly. In the test, 67 of 68 development questions got the same pieces of text as with the author's index.
 
 What it needs, measured from a fresh clone with empty caches on an Apple M3 Pro. Install times and sizes are from 2026-12-30, memory
@@ -34,8 +40,9 @@ and search times from 2026-12-29.
 | | |
 |---|---|
 | Python packages | 220 MB download on a Mac, 333 MB on Linux (from the lock file, not installed there). About 950 MB on disk |
-| Whole install | 31 minutes: 5 for the docs and the index, 26 for the embedding model and the vectors |
-| Embedding model | 1.2 GB, downloaded once by the second build step |
+| Whole install with the ready-made index | not measured yet |
+| Whole install with the full rebuild | 31 minutes: 5 for the docs and the index, 26 for the embedding model and the vectors |
+| Embedding model | 1.2 GB, downloaded once during setup |
 | Index | 99 MB, plus 79 MB of vectors |
 | Memory | Up to 2.9 GB with the Mac GPU, 4.1 GB on CPU |
 | One `./ask` from a cold start | 6 to 8 seconds, including the model call |
@@ -130,26 +137,30 @@ from the right version.
 
 - **Part 2 missed.** No setup reaches 56 correct, and none meets the cost target. Some on Groq meet the time target. Groq costs are
   without its caching discount.
-- **The final version will be based on Part 1**, with two changes that each passed a rule written before its run:
+- **The final version will be based on Part 1**, with three changes that each passed a rule written before its run:
 
 | Change | Correct | Wrong refusals | Cost per 1 million questions | p50 / p95 ms |
 |---|---|---|---|---|
 | F1: says "I did not find it in the pages I checked", not "the docs do not say" | 61 (60) | 0 | $578 | 1,900 / 3,910 |
 | F2: F1, and also searches release dates, diagram text and picture descriptions | 62 (63) | 0 | $578 | 1,894 / 3,950 |
+| **F3 = final version:** F2 without reasoning, two runs | 62 and 60 (63 and 61) | 0 and 0 | $570 | 1,842 / 2,630 and 1,845 / 3,726 |
 
-- **F1 and F2 are not proven to be more correct than Part 1.** Grades change by a few questions between runs even when the text sent is the
+- **None of the three is proven to be more correct than Part 1.** Grades change by a few questions between runs even when the text sent is the
   same. F1 is about honest wording: in the two Part 1 runs, 17 and 19 answers said the docs lack something, and at least 4 in each
-  were false. In F1, 3 to 5 such claims remain, and none was found to be false. F2 adds answers to date questions, such as when 1.36
-  reaches its end of life.
+  were false. In F1, 3 to 5 such claims remained, and none was
+  found to be false. In the final version one is false, in both runs (d69). F2 adds answers to date questions, such as when 1.36
+  reaches its end of life. Diagrams were added too, but no question shows that they help.
+- **F3 is probably faster at p95, but that is not proven.** Its average p95 of 3,178 ms is 19.5% below F2, but its two runs are far apart.
 - **The counts in brackets** use a corrected label for that one question, d66. Its old label was "not in the docs", which stopped being true when the
   release schedule was indexed. The label was changed after the F2 run, so both counts are always shown. The Part 2 setups have only the old count.
 - **Whether quotes support the answer is not reliably measured.** The author checked the grading model by hand twice, on 20 answers each time.
   On correctness they agreed on 17 of 20. On support they agreed on 14 of 20, and on 12 of 20 after the rule was changed. 16 was needed, so support
-  scores are in the log but were not used to choose. Neither check is
-  independent: the author had seen an AI review before finishing the first, and the second was AI-assisted.
+  scores are in the log but were not used to choose. These were practice
+  rounds, and neither is independent: the author had seen an AI review before finishing the first, and the second was AI-assisted. The official 20 hand grades,
+  on answers of the final version, are not done yet.
 - **Search:** Recall@8 is 79.9% and Recall@10 is 81.5% on the 64 questions that had an answer in the docs before d66 was corrected. With 16 chunks and linked files, the
   model receives 89.3% of the text it needs.
-- **Spend so far:** $5.08 on models, for everything. Runs that would take the total above $25 are refused.
+- **Spend so far:** $5.31 on models, for everything. Runs that would take the total above $25 are refused.
 
 The 70 development questions have 165 gold texts, checked against git. The 30 hidden questions are kept outside this repository, and their SHA-256 is
 in `decisions.md`. Every run, failed ones included, is in [experiments/experiment_log.csv](experiments/experiment_log.csv). Every answer
@@ -160,8 +171,8 @@ Known limits:
 
 - A fact in one or two lines of a long section on another topic can be missed by the search. "Why does kubectl apply
   say it's unchanged?" is not answered reliably for this reason, although the docs explain it.
-- Questions in other languages can work, but less reliably. In one test a Hindi question about readiness probes was declined, although
-  the docs answer it.
+- **Hindi and other languages are less reliable.** A Hindi question about ConfigMaps was answered in Hindi, but one about readiness probes in 1.36 was declined,
+  although the docs answer it. Only these two were tried.
 - Version rules are plain patterns. Unusual wording can still add or drop the "Not covered" note.
 - An answer can only be as good as the text the search finds. For "how to back up etcd and put it back" the restore steps are in the docs, but
   the search does not send them.

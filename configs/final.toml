@@ -1,6 +1,6 @@
-# Final: the same settings as f2.toml. Frozen when the git tag final exists. Do not edit after that.
+# Final: the same settings as f3.toml. Frozen when the git tag final exists. Do not edit after that.
 model = "gpt-6-luna"
-reasoning_effort = "low"
+reasoning_effort = "none"
 prompt = "v8"
 search = "hybrid"       # bm25, hybrid or hybrid+rerank
 extras = true           # also search release dates and diagrams

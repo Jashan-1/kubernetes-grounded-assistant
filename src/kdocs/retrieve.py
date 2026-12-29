@@ -1,10 +1,11 @@
 """Search the index. Every search is limited to one version before ranking."""
 
 import re
+import shlex
 import sqlite3
 from typing import NamedTuple
 
-from kdocs.ingest import DB, DOCS, EXAMPLES, NOT_EVIDENCE, identifiers
+from kdocs.ingest import DB, DOCS, EXAMPLES, NOT_EVIDENCE, ROOT, identifiers
 
 GATES = f"{DOCS}reference/command-line-tools-reference/feature-gates/"
 MAX_LINKED = 4  # shortcut: extra files per version, raise it if questions need more examples at once
@@ -28,7 +29,14 @@ class Chunk(NamedTuple):
     units: list
 
 
+def missing(what, module):
+    """The error for a file that has to be made first, with a command that works from any folder."""
+    return FileNotFoundError(f"{what} missing. Run this once, then ask again: cd {shlex.quote(str(ROOT))} && uv run python -m {module}")
+
+
 def connect(path=DB):
+    if not path.exists():
+        raise missing("The search index is", "kdocs.setup")
     return sqlite3.connect(f"file:{path}?mode=ro", uri=True)
 
 

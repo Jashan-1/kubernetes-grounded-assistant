@@ -798,3 +798,25 @@ F3 is F2 with Luna's `reasoning_effort` set to `none` instead of `low`. Nothing 
 
 It runs alone, with the same 70 questions and the same judge, for correctness only. If it passes, it runs once more and the average of the two must also hold. If it
 fails, F2 stays Final. Known before the run: with `low`, Luna used no reasoning tokens on most questions, so there may be little time to save.
+
+**F3 passes, so F3 is Final (2026-12-30).** Two runs, `1229-222518-f3` and `1229-222814-f3`. The text sent was the same as in F2 for all 70 questions.
+
+| | Correct, corrected label (old label) | Partly, wrong | Wrong refusals | Exact quotes | Cost per question | p50 / p95 ms |
+|---|---|---|---|---|---|---|
+| F2, one run | 63 (62) | 6, 1 (6, 2) | 0 | 67 of 67 | $0.000578 | 1,894 / 3,950 |
+| F3, first run | 63 (62) | 7, 0 | 0 | 66 of 66 | $0.000569 | 1,842 / 2,630 |
+| F3, second run | 61 (60) | 9, 0 | 0 | 66 of 66 | $0.000570 | 1,845 / 3,726 |
+| **F3, average** | **62 (61)** | | **0** | **all** | **$0.000570** | **1,844 / 3,178** |
+| Needed | 60 (59) | | 0 | all | | p95 at most 3,357 |
+
+- **The speed gain is likely but not proven.** The average p95 is 19.5% lower than F2's, but the two runs are far apart. A bootstrap over the questions gives a range from 5% slower
+  to 46% faster, and 71% of the draws reach the 15% that was needed. F2 has only one run, and the runs were two hours apart. The usual reply (p50) is only 3% faster.
+- With `low`, Luna used reasoning on 5 to 8 of about 68 calls in each run, and some of those were among the slowest replies. With `none` there is no reasoning at all.
+- **F3 brings back one false claim.** In both runs d69 says that the docs give no time for moving a Pod to another node. They do: 5 minutes. Neither run received that text.
+  F2 did not make this claim in its one run. The rule for F3 did not cover it. The other claims about what the docs lack (d64, d86) were not found to be false.
+- d66 counts as wrong with the old label, because both runs give the date.
+- `configs/final.toml` now has the settings of `f3.toml`. This was the last experiment.
+
+**The ready-made index (2026-12-30).** `uv run python -m kdocs.setup` downloads the author's exact index from a GitHub release, checks its SHA-256 (in `data/release.json`)
+and refuses to overwrite another index. The file also holds the credit and the licence of the Kubernetes docs. It is not published yet. Without an index, `./ask` now names
+this command.

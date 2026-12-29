@@ -224,7 +224,7 @@ def explain(e, model, search):
                        "Add it to the .env file in the project folder, restart ./ui, then send the question again.", 503)
     if search and not DB.exists():
         return Problem("index", "The search index is missing.",
-                       "Run: uv run python -m kdocs.ingest, then: uv run python -m kdocs.dense. Then send again.", 503)
+                       "Run: uv run python -m kdocs.setup. Then send the question again.", 503)
     if search and search != "bm25" and (not dense.VECTORS.exists() or "does not match the index" in str(e)):
         return Problem("index", "The search vectors are missing or older than the index.",
                        "Run: uv run python -m kdocs.dense. Then restart ./ui and send the question again.", 503)

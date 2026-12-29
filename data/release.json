@@ -1,0 +1,9 @@
+{
+  "url": "https://github.com/Jashan-1/kubernetes-grounded-assistant/releases/download/index-v1/kdocs-index.zip",
+  "sha256": "7d35ebae66d224033767c5299815d7f0b0d749f4197e99cc4e54398ad840da62",
+  "bytes": 78329754,
+  "files": {
+    "kdocs.db": "bbda13f8c243eb61f7e22db92312cd7fef3cb65701d0ee29c806309775b59b07",
+    "dense.npz": "71e64887d8e3d1b11869b7327507e0450170e549dae41a5c53e134524c0086c7"
+  }
+}
