@@ -339,3 +339,58 @@ $0.02 per million tokens, checked on 2026-12-29 on developers.openai.com.
 - *Total* is query embedding plus search. The answer model is the same for both, so its time is left out.
 - Both are timed in turns on the 70 questions, twice, one question at a time, with a pause between questions as in real
   use. The OpenAI version runs in its own environment without PyTorch or the local model.
+
+### Results of the checks B to E (2026-12-29)
+
+**B. Why answers fail.** Each of the 70 questions is counted once, under the first line that fits. "Fine" is correct and,
+if it has quotes, fully supported. Judge grades, not yet checked against hand grades. Only totals are given until the hand
+grades are locked.
+
+| | Part 1, first run | Part 1, second run | P2-1 | P2-3 | P2-6 |
+|---|---|---|---|---|---|
+| Fine | 50 | 49 | 38 | 36 | 44 |
+| Not correct, needed text not received | 5 | 5 | 7 | 6 | 12 |
+| Not correct, all needed text received | 7 | 5 | 12 | 11 | 6 |
+| Correct, but not fully supported by its quotes | 8 | 11 | 13 | 17 | 8 |
+
+Main unsupported claim in the 54 partly supported answers of P2-1 and P2-3. None was graded "no". I sorted them by reading
+the judge's reasons, one kind per answer: how something works or which component does it 14, extra steps or advice 10, exact
+names, paths or API versions 8, what happens in the case the quote does not mention, such as the gate being off, 8, other
+extra facts 8, when a feature arrived or stopped working 6. Whether the proof was in the excerpts but not cited was not
+measured.
+
+**C. Where the time goes.** p50 / p95 in ms, each part on its own, so the parts do not add up to the total.
+
+| | Part 1, first run | Part 1, second run | P2-6 |
+|---|---|---|---|
+| Total | 2,040 / 3,601 | 1,952 / 4,003 | 1,721 / 3,408 |
+| All retrieval | 110 / 300 | 98 / 262 | 114 / 209 |
+| Model | 1,889 / 3,243 | 1,844 / 3,797 | 1,602 / 3,289 |
+| Retries | none | none | none |
+
+The saved runs did not split retrieval. In check E, with the same pauses as real use, query embedding took 53 / 85 ms and
+search 39 / 59 ms. The model is 93% to 94% of all time. Luna runs at `reasoning_effort = "low"`, the lowest setting above
+`none`, and used no reasoning tokens at all on 65, 63 and 61 of 70 questions. Longer output explains part of the slow answers,
+but several of the slowest had under 125 output tokens, so part of the tail is the provider. Input size hardly mattered.
+
+**D. Trimmed context: failed.** Sending everything keeps 89.3% of the needed text. At 50% of the tokens the best way keeps
+78.4% (by meaning), then 69.7% (both) and 53.8% (words). The line was 87%. Checked afterwards, without changing the rule:
+the strict "every unit" reading is not the cause (81.5% if any unit counts), 80% of the tokens still gives only 84.6%, and
+simply sending the first half of the chunks whole does as well (78.8%). So P2-9 and P2-10 are not run.
+
+**E. OpenAI embedding: no switch.** Indexing cost $0.0877.
+
+| | Recall@4 | Recall@8 | Recall@16 | Query embedding p50 / p95 | Embedding + search p50 / p95 | Fresh install | Cold start |
+|---|---|---|---|---|---|---|---|
+| Qwen3-Embedding-0.6B, local | 72.0 | 79.9 | 86.6 | 53 / 85 ms | 89 / 134 ms | 2,235 MB | 2.9 s |
+| text-embedding-3-small | 65.6 | 79.0 | 86.5 | 431 / 850 ms | 476 / 936 ms | 179 MB | 0.8 s |
+
+Recall@8 is 0.9 points lower, which is allowed, but p95 rises by 802 ms, and the limit was 100. The other way needed 3 points
+more recall. Install is the Python environment, the model, the index and the short vectors. Cold start is a new process until
+its first ranked question, middle of 5, with files already in the disk cache.
+
+**F. DeepInfra speed test: not run.** There is no key for it in `.env`.
+
+**What the prices allow.** The cost target is $0.0001137 per question. Luna's average P2-6 answer of 117 output tokens costs
+$0.0000585, which leaves about 550 input tokens. The instructions alone are 422. So Luna cannot reach the target with
+useful excerpts, whatever the search does.
