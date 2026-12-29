@@ -11,6 +11,17 @@ Keep dense search only if hybrid beats BM25 on the 70 development questions by e
 
 Otherwise ship BM25 only.
 
+### How retrieval is scored (fixed 2026-12-29, before any retrieval run)
+
+- Only the 64 answerable questions count. The other 6 have no evidence to find.
+- Each version a question is about is searched separately, with the versions the assistant itself picks.
+- Recall@k of one question is the share of its facts with a gold text whole inside one of the top k chunks of the right version. The overall figure is the mean over questions.
+- MRR@10 uses the first chunk holding any gold text. For several versions it is the mean over the versions.
+- Only labelled files count, so a chunk that answers the question from another page is a miss.
+- Example files and feature gate files that the assistant adds after the search are not counted.
+- Hybrid takes 50 chunks from each search and fuses them with RRF, constant 60. Dense search uses Qwen3-Embedding-0.6B with the query instruction from its model card.
+- "Best Recall@10" for the 85% stop rule is the overall figure of the best of R0 to R4.
+
 ## Judge
 
 `gpt-6.1-terra`. OpenAI lists no dated snapshot for it (checked 2026-12-29), so the exact ID is
