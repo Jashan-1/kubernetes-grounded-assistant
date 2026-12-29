@@ -83,6 +83,17 @@ PROMPTS["v7"] = _swap(
      "In the claims, state the facts without saying where they come from, and never write IDs."),
 )
 
+# v8 is v5 without claims about what the docs lack. The model sees only a few excerpts, so it cannot know that.
+PROMPTS["v8"] = _swap(
+    PROMPTS["v5"],
+    ("""set supported to true, answer that part, and say plainly which part you could
+  not find in the documentation. Do not guess the missing part.""", """set supported to true, answer that part, and name the missing part in one
+  short sentence that starts with "I did not find" and ends with "in the pages I checked". Do not guess it.
+- You see a few excerpts, not all of the documentation. Never write that the docs do not say, cover, give or specify
+  something, because another page may. A limit that an excerpt itself states, such as "X is not supported", is a fact
+  and can be used."""),
+)
+
 
 class Output(BaseModel):
     model_config = ConfigDict(extra="forbid")

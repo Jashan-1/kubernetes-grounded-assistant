@@ -685,3 +685,29 @@ Groq costs are without its caching discount. Targets: 56 correct, no wrong refus
 | P2-8 | 48 | all | 41 | 34 | 2 | $0.002216 | $2,216 | 1,308 / 2,228 |
 
 No Part 2 version reaches 56 correct, and none meets the cost target. The author chooses Final.
+
+## Preparing Final (2026-12-30, rules committed before any run)
+
+The author asked for two fixes before the final test: the "docs don't cover this" wording, and release dates and diagrams.
+Final starts from Part 1, because no Part 2 version passed on quality. The author confirms this before the hidden questions run.
+Same model, same search, 16 chunks. Part 1 itself does not change. One change at a time.
+
+**F1, wording (prompt v8).** In the two Part 1 runs 17 and 19 of the 70 answers say that the docs do not say, give or cover something.
+The model sees at most a few dozen excerpts, so it cannot know that, and sometimes it is false: d35 says the docs have no steps
+for restoring etcd. v8 tells it to say "I did not find ... in the pages I checked" instead.
+- Kept if it has at least 56 correct, no wrong refusals, and at most 5 answers that still claim something about what the docs lack.
+  Answers are counted by one fixed text pattern, the same for every run (`experiments/absence.py`), and I read each one it finds.
+
+**F2, F1 plus new sources.** Added at the end of the index and searched only when the config asks for it, so no chunk or ID that
+Part 1 uses changes:
+- `data/releases/schedule.yaml`: one piece per release, with its release date, patch releases, maintenance and end-of-life dates.
+  Each version uses the file from its own branch. Patch dates in the older branches are older too.
+- The text of Mermaid diagrams, and the descriptions of pictures (`alt`, `title` or `caption` of 30 characters or more). Not from
+  `contribute/` or `test.md`, where diagrams are only examples for writers. The pictures themselves are not read.
+- Free checks first: Part 1 must find exactly the same chunks as before for all 70 questions, and needed text received with the new sources
+  must be no more than 1 point below 89.3%. Then one run, kept with at least 56 correct and no wrong refusals.
+- d66 (end date of 1.36) is labelled as not answered by the docs. With the schedule indexed that label is wrong. It is counted as
+  labelled, and the count with a corrected label is given next to it. The author decides about the label.
+
+If F2 fails, Final is F1. If F1 fails, F2 is tested on the old prompt. Runs are graded for correctness only, because the support
+judge is not reliable. No question is used to adjust the prompt after its run.
