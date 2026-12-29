@@ -80,3 +80,9 @@ Last change before freezing: d84 only needs the name of the feature gate. The li
 - Known before any run: the version rules read d62 ("go stable in kubernetes 1.39") as history, so 1.39 is not reported as uncovered. The assistant was not changed while the questions were written.
 - Fixed before Part 1 was frozen: for d71 and d72 the assistant would have added a "Not covered" note about an old version that was only background. The rule in `versions.py` is general and is tested on other sentences.
 - d62 fixed on 2026-12-29, after Checkpoint 1 and before any run. A question about what a release did or will do ("which features went stable in 1.34") is about that release, so an uncovered one is declined. When one named thing happened ("was dockershim removed in 1.24") is still history and is answered from 1.38. The same rule had sent such questions about 1.35 to 1.37 to the 1.38 docs, and that is fixed too. Tested on 23 sentences outside the 70. Of the 70, only d62 is resolved differently.
+
+## Retrieval results (2026-12-29)
+
+- Hybrid (R2) beats BM25 (R0) by 15.0 points of Recall@5, 68.9% against 53.9%, so dense search is kept under the rule above.
+- 1,024 dimensions did not beat 512 on Recall@10 (71.0% against 73.4%), and BM25 without headings was worse (58.6% against 65.6%). Neither is used.
+- The best Recall@10 is 73.7% (R2), below the 85% the author set as the line for starting paid runs. Stage 5 has not started. The author decides the next step.
