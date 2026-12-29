@@ -28,10 +28,13 @@ Otherwise ship BM25 only.
 `gpt-6.1-terra` and the model name returned by every call is logged. The judge is not told which system
 wrote an answer. Its scores are compared with the hand grades.
 
-## Part 1 model
+## Part 1 model (fixed 2026-12-29, before either model ran on the development questions)
 
-`gpt-6-luna` is a placeholder while building. The choice between it and `gpt-5.4-mini` is made at
-Checkpoint 2, on all 70 development questions. (First planned on 30. Changed on 2026-12-29, before any run.)
+The author's rule:
+
+> Luna and gpt-5.4-mini are compared on all 70 development questions with the same retrieval, prompt and chunk count. gpt-5.4-mini becomes Part 1 only if it gets at least 4 more fully correct answers out of 70. Otherwise Luna is Part 1, and we report the cost result honestly, even if the target is missed.
+
+`gpt-6-luna` is only a placeholder until then. The plan first said 30 questions. Luna had answered 9 to 13 ungraded example questions in smoke tests when this rule was written, and gpt-5.4-mini had answered none.
 
 ## Hidden questions
 
