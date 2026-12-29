@@ -117,6 +117,26 @@ Known limits:
 - Images, and the few HTML, JSON and Python files in the docs, are not indexed. Counts are in
   `data/ingest_report.json`.
 
+## Test console
+
+An extra on top of `./ask`: a local page for trying the assistant by hand and for showing it live. It uses the same setup
+as `./ask`, and nothing else in this project needs it.
+
+```sh
+./ui                # opens http://127.0.0.1:8377, stop it with Ctrl+C
+```
+
+- **Kubernetes docs** calls the same function as `./ask`. Each quote is shown in its place in the file, with a link to those
+  lines on GitHub at the pinned commit.
+- **This system** answers questions about this project from its own committed files, and quotes them the same way. It has
+  its own small keyword index and prompt, so it cannot change what `./ask` does.
+- Questions asked here are not experiments. They never go into the experiment log. Their cost goes into
+  `experiments/spend.csv` with the purpose `ui`, and a question that could take the total above $25 is refused.
+- The time and cost under an answer are for that one request, not a benchmark. Do not use the page while a timed run is
+  going: both would use the same machine.
+- Past questions stay in the browser. "Your check" saves to `manual_checks.jsonl`, which git ignores. These checks are
+  separate from the official hand grades.
+
 ## Development
 
 ```sh
@@ -132,9 +152,12 @@ uv run python -m kdocs.evaluate --config draft \
 | `src/kdocs/versions.py`, `retrieve.py`, `dense.py` | Version rules, keyword search, dense search and fusing |
 | `src/kdocs/answer.py`, `models.py` | Prompt, quotes, model calls, prices, spend |
 | `src/kdocs/evaluate.py`, `judge.py`, `retrieval.py`, `check_questions.py` | Logged runs, scoring, search experiments, question checks |
+| `src/kdocs/web.py`, `web/`, `system.py` | The test console: its server, its page, and the answers about this project |
 | `configs/` | One file per setup. Choose one with `./ask --config <name>` |
 
 ## Credits
 
 Built with AI coding tools. Kubernetes documentation is © The Kubernetes Authors, licensed under
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The code is under the licence in [LICENSE](LICENSE).
+The test console uses the Atkinson Hyperlegible Next and Mono fonts, under the SIL Open Font License in
+`src/kdocs/web/fonts/`.
