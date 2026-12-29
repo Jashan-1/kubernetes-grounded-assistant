@@ -2,8 +2,8 @@
 
 import json
 import subprocess
+from types import SimpleNamespace
 
-import httpx
 import pytest
 
 from kdocs import answer as A
@@ -78,7 +78,7 @@ def test_unsupported_answer_never_shows_the_models_own_text(db, fake):
 
 
 def test_provider_failure_is_retried_once_then_raised(db, fake):
-    down = models.APIError("down, key sk-abc*123", request=httpx.Request("POST", "http://x"), body=None)
+    down = models.APIError("down, key sk-abc*123", request=SimpleNamespace(headers={}), body=None)
     left = fake(down, down, ok("E1"))
     with pytest.raises(A.ProviderError) as e:
         A.answer(db, QUESTION, CONFIG)
