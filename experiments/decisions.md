@@ -165,3 +165,6 @@ search, prompt or model, and no fixes for single questions.
   its 4 answers, it is dropped, whatever it does to the cost.
 - P1-A and P1-B take turns on each question, so a slow network period affects both. P1-C runs after them, because it
   depends on the result of P1-B.
+
+- **P1-B is kept.** Fully supported answers: 55, against 48 and 45 in the baseline runs (average 46.5, so +8.5). Correct
+  answers: 53, against 53 and 55 (average 54, so -1). P1-C therefore uses prompt v5 and must reach 57 correct answers.
