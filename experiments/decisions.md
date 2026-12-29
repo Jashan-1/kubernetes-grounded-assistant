@@ -788,3 +788,13 @@ from the local copy, because nothing is pushed yet.
 - The rebuilt text index is identical to the author's. The vectors are not: 6 of the 68 questions that need a search got their text in another order or, for d20,
   another piece of text. So a rebuilt copy can give a slightly different answer. The published index must be the author's own.
 - One bug was found and fixed: `uv run pytest` also collected the experiment scripts and stopped. It now collects only `tests/`.
+
+## F3, the last experiment (2026-12-30, rule committed before its run)
+
+F3 is F2 with Luna's `reasoning_effort` set to `none` instead of `low`. Nothing else differs. The author's rule. F3 becomes Final only if all of these hold:
+- at least 56 correct, and at most 3 fewer than F2 on the same labels: at least 60 with the corrected label of d66 (F2 has 63) and at least 59 with the old one (F2 has 62);
+- no wrong refusals, and every quote exact;
+- p95 at least 15% lower than F2's 3,950 ms, so at most 3,357 ms.
+
+It runs alone, with the same 70 questions and the same judge, for correctness only. If it passes, it runs once more and the average of the two must also hold. If it
+fails, F2 stays Final. Known before the run: with `low`, Luna used no reasoning tokens on most questions, so there may be little time to save.
