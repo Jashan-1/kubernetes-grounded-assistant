@@ -270,3 +270,10 @@ Quality lines against Part 1: 56 correct, 48 supported. Targets: $0.0001137 per 
   would not get that discount. So Groq versions are compared at the price without any caching: $0.001296 with 8 chunks
   (logged: $0.001058) and $0.000921 with 4 chunks (logged: $0.000747). For P2-1 to P2-3 it is $0.002013, $0.001853
   and $0.002012. Luna runs have no caching at all.
+- **P2-5, gpt-oss-20b: dropped.** 45 correct, 35 supported, 1 wrong refusal, $0.000479 without caching ($0.000444
+  logged), p95 1,478 ms. It needed 48 correct to be kept even as a setting.
+- **P2-6, Luna with prompt v6 and 4 chunks: dropped.** 52 correct (needs 56), 56 supported, no wrong refusals, $0.000229
+  (40% of Part 1), p95 3,408 ms. It misses both targets as well.
+- **What P2-7 is built on (written before running it):** no version has passed, so there is no passing "best version".
+  P2-7 adds the reranker to P2-6, the version nearest to the quality line, and changes nothing else. It asks whether better
+  chosen chunks win back the 7 correct answers lost by going from 16 chunks to 4.

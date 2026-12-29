@@ -1,0 +1,10 @@
+# P2-7: P2-6 with the MiniLM reranker (R5) choosing the 4 chunks from the top 30, on CPU.
+model = "gpt-6-luna"
+reasoning_effort = "low"
+prompt = "v6"
+search = "hybrid+rerank"       # bm25, hybrid or hybrid+rerank
+chunks = 4              # for a question about one version
+chunks_multi = 2        # per version, for a question about several
+max_output_tokens = 2000  # includes reasoning
+attempt_timeout_s = 20
+total_timeout_s = 40
