@@ -1,0 +1,492 @@
+"use strict";
+// Everything from a question, an answer or a file reaches the page as a text node. No HTML is ever built from text.
+
+const $ = (id) => document.getElementById(id);
+const PEEK = 3; // lines shown around a quote on a card
+const EXAMPLES = {
+  kubernetes: ["What is the difference between a Deployment and a StatefulSet?", "How do init containers differ from sidecar containers?",
+    "How do I restrict traffic between two namespaces?", "What does a headless Service return in DNS?"],
+  system: ["Why Luna and not gpt-5.4-mini?", "How are quotes checked?", "What failed?", "Why do the 1.38 docs come from the main branch?"],
+};
+const START = {
+  kubernetes: "Ask about Kubernetes 1.35 to 1.38, and see the exact lines each answer comes from.",
+  system: "Ask how this project works. Answers come only from its committed files.",
+};
+const DECLINED = {
+  not_supported: { kubernetes: "The docs do not cover this, so there is nothing to quote.", system: "The project's files do not cover this, so there is nothing to quote." },
+  nothing_found: { kubernetes: "The search found nothing, so no model was called.", system: "The search found nothing, so no model was called." },
+  version_not_covered: { kubernetes: "That version is outside the indexed docs, so no model was called." },
+  rejected_output: { kubernetes: "The model replied twice without evidence that could be checked, so its answer was not used.",
+    system: "The model replied twice with claims its evidence did not back, so its answer was not used." },
+};
+
+let info = null; // what the server can do
+let current = null; // the question on screen, or null for the start page
+let busy = false;
+let opener = null; // the card button that opened the panel
+let sideBefore = null;
+const nodes = new Map(); // run -> its element on screen
+
+// ---------- small helpers ----------
+
+function el(tag, props = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [key, value] of Object.entries(props)) {
+    if (value === undefined || value === null || value === false) continue;
+    if (key.startsWith("on")) node.addEventListener(key.slice(2), value);
+    else node.setAttribute(key, value === true ? "" : value);
+  }
+  node.append(...children.flat().filter((c) => c !== null && c !== undefined && c !== false));
+  return node;
+}
+
+function icon(name) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  const use = document.createElementNS("http://www.w3.org/2000/svg", "use");
+  use.setAttribute("href", `#i-${name}`);
+  svg.append(use);
+  return svg;
+}
+
+const button = (label, onclick, cls = "link") => el("button", { type: "button", class: cls, onclick }, label);
+const say = (text) => { $("live").textContent = text; };
+const seconds = (ms) => `${(ms / 1000).toFixed(1)} s`;
+const dollars = (cost) => (cost ? `$${cost.toFixed(6)}` : "$0");
+const place = (s) => (s.first === s.last ? `L${s.first}` : `L${s.first}-L${s.last}`);
+const phone = () => matchMedia("(max-width: 760px)").matches;
+
+function copyButton(label, text) {
+  const node = button(label, async () => {
+    let done = "Copied";
+    try { await navigator.clipboard.writeText(text); } catch { done = "The browser blocked copying"; }
+    node.textContent = done;
+    say(done);
+    setTimeout(() => { node.textContent = label; }, 1600);
+  });
+  return node;
+}
+
+async function api(path, body) {
+  let response;
+  try {
+    response = await fetch(path, body && { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  } catch {
+    return { error: { title: "The test console is not running.", next: "Start ./ui in the terminal again, then send the question again." } };
+  }
+  try { return await response.json(); } catch { return { error: { title: "The server sent a reply that could not be read.", next: "Look at the terminal where ./ui is running." } }; }
+}
+
+// ---------- history, kept only in this browser ----------
+
+const store = {
+  get(key) { try { return JSON.parse(localStorage.getItem(`kdocs.${key}`)); } catch { return null; } },
+  set(key, value) { try { localStorage.setItem(`kdocs.${key}`, JSON.stringify(value)); return true; } catch { return false; } },
+};
+let past = store.get("history");
+if (!Array.isArray(past)) past = [];
+for (const entry of past) for (const run of entry.runs) {
+  if (run.state === "waiting") Object.assign(run, { state: "error", error: { title: "The page was closed before the answer arrived.", next: "Send the question again to get an answer." } });
+}
+
+function save() {
+  past.length = Math.min(past.length, 200);
+  let kept = past.length;
+  while (!store.set("history", past.slice(0, kept)) && kept > 0) kept = Math.floor(kept / 2); // full: forget the oldest
+  $("storage-note").hidden = past.length === 0 || kept > 0;
+}
+
+function drawHistory() {
+  const wanted = $("search").value.trim().toLowerCase();
+  const groups = [["kubernetes", "Kubernetes docs"], ["system", "This system"]].map(([mode, title]) => {
+    const found = past.filter((e) => e.mode === mode && e.question.toLowerCase().includes(wanted));
+    return found.length > 0 && [el("h2", {}, title), ...found.map((e) => el("button", {
+      type: "button", title: e.question, "aria-current": e === current && "page",
+      onclick: () => { show(e); if (phone()) side(false); },
+    }, e.question))];
+  }).filter(Boolean);
+  $("history").replaceChildren(...(groups.length ? groups.flat() : [el("p", {}, wanted ? "No past question matches." : "Your questions will be listed here.")]));
+  $("clear").hidden = past.length === 0;
+}
+
+// ---------- answer text: paragraphs, lists, inline code and code blocks only ----------
+
+function inline(text) {
+  return text.split(/(`[^`\n]+`)/).filter(Boolean).map((part) => (/^`[^`\n]+`$/.test(part) ? el("code", {}, part.slice(1, -1)) : part));
+}
+
+function answerNodes(text) {
+  const out = [];
+  const lines = text.split("\n");
+  let paragraph = [], list = null;
+  const flush = () => { if (paragraph.length) out.push(el("p", {}, inline(paragraph.join("\n")))); paragraph = []; };
+  for (let n = 0; n < lines.length; n++) {
+    const line = lines[n];
+    const fence = line.match(/^(\s*)(`{3,}|~{3,})/);
+    const item = line.match(/^\s*(?:[-*]|(\d+)[.)])\s+(.*)$/);
+    if (fence) {
+      flush(); list = null;
+      const code = [];
+      while (++n < lines.length && !lines[n].trim().startsWith(fence[2])) code.push(lines[n].startsWith(fence[1]) ? lines[n].slice(fence[1].length) : lines[n]);
+      out.push(el("pre", { tabindex: "0" }, el("code", {}, code.join("\n"))));
+    } else if (item) {
+      flush();
+      const tag = item[1] ? "ol" : "ul";
+      if (!list || list.localName !== tag) { list = el(tag, { start: item[1] }); out.push(list); }
+      list.append(el("li", {}, inline(item[2])));
+    } else if (!line.trim()) {
+      flush();
+    } else if (list && /^\s+\S/.test(line)) {
+      list.lastChild.append("\n", ...inline(line.trim()));
+    } else {
+      list = null;
+      paragraph.push(line);
+    }
+  }
+  flush();
+  return out;
+}
+
+// ---------- sources ----------
+
+function strip(source, around) {
+  const from = Math.max(source.top, source.first - around), to = Math.min(source.top + source.lines.length - 1, source.last + around);
+  const box = el("div", { class: "lines", tabindex: "0", role: "group", "aria-label": `Lines ${from} to ${to} of ${source.file}` });
+  box.style.setProperty("--digits", String(to).length);
+  for (let n = from; n <= to; n++) {
+    const text = source.lines[n - source.top];
+    const quoted = n >= source.first && n <= source.last;
+    const a = n === source.first ? source.lead.length : 0;
+    const b = n === source.last ? text.length - source.tail.length : text.length;
+    box.append(el("div", { class: quoted ? "ln q" : "ln" }, el("i", {}, String(n)),
+      el("code", {}, quoted ? [text.slice(0, a), el("mark", {}, text.slice(a, b)), text.slice(b)] : text)));
+  }
+  return box;
+}
+
+function where(source) {
+  const cut = source.file.lastIndexOf("/") + 1;
+  return el("div", { class: "where" }, source.file.slice(0, cut), el("b", {}, source.file.slice(cut)), source.heading && el("span", {}, source.heading));
+}
+
+function sourceTools(source) {
+  return el("div", { class: "tools" },
+    source.url ? el("a", { href: source.url, target: "_blank", rel: "noopener noreferrer" }, "Open on GitHub")
+      : el("span", { class: "offline" }, "This commit is not on GitHub yet"),
+    copyButton("Copy quote", source.text));
+}
+
+function card(source, n) {
+  const open = el("button", { type: "button", "aria-expanded": "false", "aria-controls": "panel",
+    "aria-label": `Source ${n}, ${place(source)} of ${source.file}. Show more of the file` }, place(source));
+  const node = el("li", { class: "card" },
+    el("div", { class: "place" }, el("span", { class: "n" }, String(n)),
+      el("div", { class: "spot" }, open, el("span", { class: "badge" }, source.badge)), where(source)),
+    strip(source, PEEK), sourceTools(source));
+  open.addEventListener("click", () => openPanel(source, open));
+  node.addEventListener("click", (e) => {
+    if (!e.target.closest("a, button") && getSelection().isCollapsed) openPanel(source, open);
+  });
+  return node;
+}
+
+function markOpen(on) {
+  if (!opener) return;
+  opener.setAttribute("aria-expanded", String(on));
+  opener.closest(".card").toggleAttribute("data-open", on);
+}
+
+function openPanel(source, from) {
+  const panel = $("panel");
+  markOpen(false);
+  opener = from;
+  markOpen(true);
+  if (panel.hidden && !phone() && innerWidth < 1200 && document.body.dataset.side !== "closed") { sideBefore = true; side(false); }
+  const lines = strip(source, Infinity);
+  const wide = el("button", { type: "button", class: "icon widen", "aria-label": "Wider panel", "aria-pressed": String(panel.hasAttribute("data-wide")),
+    onclick: () => { wide.setAttribute("aria-pressed", String(panel.toggleAttribute("data-wide"))); } }, icon("wide"));
+  const close = el("button", { type: "button", class: "icon", "aria-label": "Close the source panel", onclick: closePanel }, icon("close"));
+  panel.replaceChildren(el("header", {},
+    el("div", { class: "bar" }, el("div", { class: "spot" }, el("strong", {}, place(source)), el("span", { class: "badge" }, source.badge)), wide, close),
+    where(source), sourceTools(source)), lines);
+  panel.hidden = false;
+  cover();
+  close.focus();
+  const first = lines.querySelector(".q");
+  lines.scrollTop = Math.max(0, first.offsetTop - lines.clientHeight / 4);
+}
+
+function closePanel() {
+  if ($("panel").hidden) return;
+  $("panel").hidden = true;
+  markOpen(false);
+  if (sideBefore && !phone()) side(true);
+  sideBefore = null;
+  cover();
+  if (opener && opener.isConnected) opener.focus();
+  opener = null;
+}
+
+// ---------- one answer ----------
+
+const label = (name) => info?.configs.find((c) => c.name === name)?.label ?? name;
+
+function meta(run) {
+  const r = run.result;
+  return el("p", { class: "meta" },
+    el("span", {}, r.model ?? "No model called"),
+    r.config && el("span", {}, `Config: ${label(r.config)}`),
+    el("span", {}, `This request: ${seconds(r.ms)}, ${dollars(r.cost)}${r.loaded_model ? ", with the search model loading" : ""}`));
+}
+
+function tools(run) {
+  const raw = el("pre", { class: "raw", tabindex: "0", hidden: true }, run.result.raw);
+  const toggle = button("Raw JSON", () => { raw.hidden = !raw.hidden; toggle.setAttribute("aria-expanded", String(!raw.hidden)); });
+  toggle.setAttribute("aria-expanded", "false");
+  return [el("div", { class: "tools" }, toggle, copyButton("Copy command", run.result.command)), raw];
+}
+
+function sources(entry, run) {
+  const list = run.result.sources;
+  if (!list.length) return null;
+  const about = entry.mode === "kubernetes" ? "They support the answer as a whole, not one sentence each."
+    : `They support the answer as a whole, not one sentence each. Read from commit ${run.result.git_commit}.`;
+  return el("section", { class: "sources" }, el("h3", {}, "Sources for this answer"), el("p", {}, about),
+    el("ol", {}, list.map((s, n) => card(s, n + 1))));
+}
+
+function check(entry, run) {
+  const kept = (run.check ??= { verdict: null, proven: null, note: "", saved: false });
+  const status = el("output", {}, kept.saved ? "Saved" : "");
+  const id = `${entry.id}-${run.config}`;
+  const edit = (key, value) => { kept[key] = value; kept.saved = false; status.textContent = ""; };
+  const choice = (key, options) => options.map(([value, text]) => {
+    const input = el("input", { type: "radio", name: `${key}-${id}`, onchange: () => edit(key, value) });
+    input.checked = kept[key] === value;
+    return el("label", {}, input, text);
+  });
+  const note = el("input", { type: "text", maxlength: info?.max_note ?? 1000, placeholder: "Short note", "aria-label": "Short note", oninput: () => edit("note", note.value) });
+  note.value = kept.note;
+  const form = el("form", {},
+    el("fieldset", {}, el("legend", { class: "unseen" }, "Is the answer correct?"), choice("verdict", [["correct", "Correct"], ["partly", "Partly"], ["wrong", "Wrong"]])),
+    run.result.sources.length > 0 && el("fieldset", {}, el("legend", {}, "Do the quotes prove it?"), choice("proven", [["yes", "Yes"], ["no", "No"]])),
+    note, el("button", { class: "solid" }, "Save check"), status);
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!kept.verdict) { status.textContent = "Choose Correct, Partly or Wrong first"; return; }
+    const r = run.result;
+    const reply = await api("/api/check", { answer_id: id, question: r.sent, config: r.config, model: r.model, answer: r.answer,
+      quotes: JSON.parse(r.raw).quotes, ms: r.ms, cost: r.cost, git_commit: r.git_commit, asked_at: entry.at,
+      verdict: kept.verdict, quotes_prove_it: kept.proven, note: kept.note });
+    status.textContent = reply.error ? `Not saved. ${reply.error.title}` : "Saved";
+    if (reply.error) return;
+    kept.saved = true;
+    countChecks(reply.checks);
+    save();
+  });
+  return el("section", { class: "check" }, el("h3", {}, "Your check"), form);
+}
+
+function runNode(entry, run) {
+  const title = entry.runs.length > 1 && el("h2", {}, label(run.config));
+  if (run.state === "waiting") {
+    const clock = el("b", { "data-since": run.since }, seconds(Date.now() - run.since));
+    return el("section", { class: "run wait" }, title, el("p", {}, "Working on it, ", clock),
+      entry.mode === "kubernetes" && !info?.warm && el("p", { class: "quiet" }, "The first question also loads the search model, which takes several seconds."));
+  }
+  if (run.state === "queued") return el("section", { class: "run wait" }, title, el("p", { class: "quiet" }, "Starts when the first answer is done, so they do not slow each other down."));
+  if (run.state === "error") {
+    return el("section", { class: "run trouble" }, title, el("h2", {}, run.error.title), el("p", {}, run.error.next),
+      run.ms ? el("p", {}, `This request: ${seconds(run.ms)}, ${dollars(run.cost)}`) : null,
+      el("button", { type: "button", class: "solid again", disabled: busy, onclick: () => work(entry) }, "Send again"));
+  }
+  const r = run.result;
+  const why = DECLINED[r.outcome]?.[entry.mode];
+  return el("section", { class: "run" }, title, el("div", { class: "answer" }, answerNodes(r.answer)), why && el("p", { class: "why" }, why),
+    meta(run), entry.mode === "kubernetes" && tools(run), sources(entry, run), entry.mode === "kubernetes" && check(entry, run));
+}
+
+function pick(entry) {
+  return el("section", { class: "run pick" }, el("h2", {}, `You chose ${entry.version}, but the question names something else. Which do you want?`),
+    entry.choose.map((c) => el("button", { type: "button", onclick: () => { Object.assign(entry, { text: c.question, version: "auto", choose: null }); work(entry); } },
+      c.label, c.question !== entry.question && el("span", {}, c.question))),
+    el("button", { type: "button", onclick: () => { $("question").value = entry.question; forget(entry); grow(); $("question").focus(); } }, "Edit the question"));
+}
+
+// ---------- the page ----------
+
+const mode = () => document.querySelector("#mode input:checked").value;
+
+function show(entry) {
+  if (!$("panel").hidden) { opener = null; closePanel(); }
+  current = entry;
+  nodes.clear();
+  document.title = entry ? `${entry.question.slice(0, 60)} | kdocs` : "kdocs test console";
+  if (entry) {
+    if (mode() !== entry.mode) { document.querySelector(`#mode input[value="${entry.mode}"]`).checked = true; drawMode(); }
+    const sent = entry.runs.find((r) => r.result)?.result.sent ?? entry.text;
+    for (const run of entry.runs) nodes.set(run, runNode(entry, run));
+    $("thread").replaceChildren(el("div", { class: entry.runs.length > 1 ? "column two" : "column" },
+      el("p", { class: "bubble" }, entry.question), sent !== entry.question && el("p", { class: "sent" }, `Sent as: ${sent}`),
+      el("div", { class: "runs" }, entry.choose ? pick(entry) : [...nodes.values()])));
+  } else {
+    $("thread").replaceChildren(el("div", { class: "column start" }, el("div", {}, el("h2", {}, START[mode()]),
+      el("ul", {}, EXAMPLES[mode()].map((q) => el("li", {}, el("button", { type: "button", disabled: busy, onclick: () => ask(q) }, q)))))));
+  }
+  $("thread").scrollTop = 0;
+  drawHistory();
+}
+
+function redraw(entry, run) {
+  if (entry !== current) return;
+  const node = runNode(entry, run);
+  nodes.get(run)?.replaceWith(node);
+  nodes.set(run, node);
+}
+
+function ask(question) {
+  const isK8s = mode() === "kubernetes";
+  const compare = isK8s && info.compare && $("compare").checked;
+  const names = compare ? ["part1", "final"] : [isK8s ? $("config").value : null];
+  const entry = { id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, at: new Date().toISOString(), mode: mode(),
+    question, text: question, version: isK8s ? $("version").value : "auto", choose: null, runs: names.map((config) => ({ config, state: "queued" })) };
+  past.unshift(entry);
+  work(entry);
+}
+
+async function work(entry) {
+  if (busy) return;
+  busy = true;
+  ready();
+  for (const run of entry.runs) if (run.state === "error") run.state = "queued";
+  if (entry.runs[0].state === "queued") entry.runs[0].state = "waiting";
+  entry.runs[0].since = Date.now();
+  show(entry);
+  say("Working on the answer.");
+  for (const run of entry.runs) {
+    if (run.state === "done") continue;
+    Object.assign(run, { state: "waiting", since: Date.now() });
+    redraw(entry, run);
+    save();
+    const reply = await api("/api/ask", { mode: entry.mode, question: entry.text, version: entry.version, config: run.config });
+    if (reply.choose) {
+      entry.choose = reply.choose;
+      for (const r of entry.runs) r.state = "queued";
+      if (entry === current) show(entry);
+      say("The question names another version. Choose what to send.");
+      break;
+    }
+    if (reply.error) Object.assign(run, { state: "error", error: reply.error, ms: reply.ms, cost: reply.cost });
+    else { Object.assign(run, { state: "done", result: reply }); if (entry.mode === "kubernetes" && reply.loaded_model) info.warm = true; }
+    if (entry === current && reply.sent && reply.sent !== entry.question && !document.querySelector(".sent")) document.querySelector(".bubble").after(el("p", { class: "sent" }, `Sent as: ${reply.sent}`));
+    redraw(entry, run);
+    say(reply.error ? reply.error.title : "The answer is ready.");
+  }
+  busy = false;
+  ready();
+  save();
+  document.querySelectorAll(".again, .start li button").forEach((b) => { b.disabled = false; });
+}
+
+function forget(entry) {
+  past.splice(past.indexOf(entry), 1);
+  save();
+  show(null);
+}
+
+function countChecks(n) {
+  $("export").hidden = n === 0;
+  $("export").textContent = `Export your checks (${n})`;
+}
+
+function drawMode() {
+  const k8s = mode() === "kubernetes";
+  $("version").hidden = $("config").hidden = !k8s;
+  $("compare-box").hidden = !k8s || !info?.compare;
+  $("question").placeholder = k8s ? "Ask about Kubernetes" : "Ask about this project";
+}
+
+function ready() { $("send").disabled = busy || !info || !$("question").value.trim(); }
+function grow() { const q = $("question"); q.style.height = "auto"; q.style.height = `${q.scrollHeight}px`; ready(); }
+
+function cover() { // on a phone the sidebar and the panel lie on top, so what is below cannot be reached
+  const panel = !$("panel").hidden, open = document.body.dataset.side !== "closed";
+  $("shade").hidden = !(phone() && open);
+  $("main").inert = phone() && (open || panel);
+  $("sidebar").inert = phone() && panel;
+}
+
+function side(open) {
+  document.body.dataset.side = open ? "open" : "closed";
+  cover();
+}
+
+$("composer").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const question = $("question").value;
+  if ($("send").disabled) return;
+  $("question").value = "";
+  grow();
+  ask(question);
+});
+$("question").addEventListener("input", grow);
+$("question").addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("composer").requestSubmit(); }
+});
+$("mode").addEventListener("change", () => { drawMode(); if (!current) show(null); });
+$("compare").addEventListener("change", () => { $("config").disabled = $("compare").checked; });
+$("search").addEventListener("input", drawHistory);
+$("new").addEventListener("click", () => { show(null); if (phone()) side(false); $("question").focus(); });
+$("side-close").addEventListener("click", () => { side(false); $("side-open").focus(); });
+$("side-open").addEventListener("click", () => { sideBefore = null; side(true); $("side-close").focus(); });
+$("shade").addEventListener("click", () => side(false));
+const unsure = () => { $("clear").removeAttribute("data-sure"); $("clear").textContent = "Clear history"; };
+$("clear").addEventListener("click", () => {
+  const b = $("clear");
+  if (!b.hasAttribute("data-sure")) { b.setAttribute("data-sure", ""); b.textContent = `Click again to clear all ${past.length}`; return; }
+  unsure();
+  past = busy && current ? [current] : []; // a question that is still running stays
+  save();
+  if (!busy) show(null); else drawHistory();
+});
+$("clear").addEventListener("blur", unsure);
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape") return;
+  if (!$("panel").hidden) closePanel();
+  else if (phone() && document.body.dataset.side !== "closed") { side(false); $("side-open").focus(); }
+});
+matchMedia("(max-width: 760px)").addEventListener("change", (e) => side(!e.matches));
+
+function theme(name) {
+  if (name) document.documentElement.dataset.theme = name;
+  const dark = name ? name === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+  $("theme").setAttribute("aria-checked", String(dark));
+}
+$("theme").addEventListener("click", () => {
+  const next = $("theme").getAttribute("aria-checked") === "true" ? "light" : "dark";
+  theme(next);
+  store.set("theme", next);
+});
+
+setInterval(() => document.querySelectorAll("[data-since]").forEach((n) => { n.textContent = seconds(Date.now() - n.dataset.since); }), 100);
+
+async function start() {
+  theme(store.get("theme"));
+  side(!phone());
+  drawMode();
+  show(null);
+  const state = await api("/api/state");
+  if (state.error) {
+    $("thread").replaceChildren(el("div", { class: "column" }, el("section", { class: "run trouble" }, el("h2", {}, state.error.title), el("p", {}, state.error.next))));
+    return;
+  }
+  info = state;
+  $("question").maxLength = info.max_question;
+  $("version").replaceChildren(el("option", { value: "auto" }, "Auto version"), ...info.versions.map((v) => el("option", { value: v }, v)));
+  $("config").replaceChildren(...info.configs.map((c) => el("option", { value: c.name, title: `${c.model}, ${c.chunks} chunks` }, `${c.label}, ${c.model}`)));
+  if (info.default_config) $("config").value = info.default_config;
+  countChecks(info.checks);
+  drawMode();
+  grow();
+  if (!phone()) $("question").focus();
+}
+start();

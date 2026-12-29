@@ -1,0 +1,13 @@
+#!/bin/sh
+# Works from any folder, and through a symlink.
+self=$0
+while [ -L "$self" ]; do
+  target=$(readlink "$self")
+  case $target in /*) self=$target ;; *) self=$(dirname "$self")/$target ;; esac
+done
+root=$(cd "$(dirname "$self")" && pwd)
+if ! command -v uv >/dev/null 2>&1; then
+  echo "uv is not installed. See the README." >&2
+  exit 1
+fi
+exec uv run --quiet --project "$root" python -m kdocs.web "$@"

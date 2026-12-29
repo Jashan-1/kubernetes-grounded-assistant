@@ -225,3 +225,6 @@ __marimo__/
 # Project data (rebuilt or downloaded, never committed)
 data/raw/
 data/index/
+
+# Answers checked by hand in the test console, not part of the official grades
+manual_checks.jsonl

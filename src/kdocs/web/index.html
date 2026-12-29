@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>kdocs test console</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/app.css">
+<script src="/app.js" defer></script>
+</head>
+<body>
+<svg hidden>
+  <symbol id="i-side" viewBox="0 0 20 20"><path d="M3 4h14v12H3zM8 4v12"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 20 20"><path d="M10 4v12M4 10h12"/></symbol>
+  <symbol id="i-send" viewBox="0 0 20 20"><path d="M10 16V4M5 9l5-5 5 5"/></symbol>
+  <symbol id="i-close" viewBox="0 0 20 20"><path d="M5 5l10 10M15 5L5 15"/></symbol>
+  <symbol id="i-wide" viewBox="0 0 20 20"><path d="M7 6l-4 4 4 4M13 6l4 4-4 4M3 10h14"/></symbol>
+</svg>
+
+<aside id="sidebar" aria-label="Past questions">
+  <div class="side-top">
+    <h1>kdocs <span>test console</span></h1>
+    <button type="button" class="icon" id="side-close" aria-label="Hide the sidebar"><svg><use href="#i-side"/></svg></button>
+  </div>
+  <button type="button" id="new"><svg><use href="#i-plus"/></svg>New question</button>
+  <input type="search" id="search" placeholder="Search past questions" aria-label="Search past questions">
+  <nav id="history" aria-label="Past questions"></nav>
+  <div class="side-foot">
+    <p id="storage-note" hidden>This browser blocks storage, so past questions are lost when the page closes.</p>
+    <a id="export" href="/api/checks.csv" download="manual_checks.csv">Export your checks</a>
+    <button type="button" id="clear">Clear history</button>
+    <button type="button" id="theme" role="switch" aria-checked="false">Dark mode<i></i></button>
+  </div>
+</aside>
+<div id="shade" hidden></div>
+
+<main id="main">
+  <button type="button" class="icon" id="side-open" aria-label="Show the sidebar"><svg><use href="#i-side"/></svg></button>
+  <div id="thread"></div>
+  <div id="dock">
+    <form id="composer">
+      <textarea id="question" rows="1" aria-label="Your question" aria-describedby="independent"></textarea>
+      <div class="controls">
+        <fieldset id="mode">
+          <legend class="unseen">Where to ask</legend>
+          <label><input type="radio" name="mode" value="kubernetes" checked><span>Kubernetes docs</span></label>
+          <label><input type="radio" name="mode" value="system"><span>This system</span></label>
+        </fieldset>
+        <select id="version" aria-label="Kubernetes version"></select>
+        <select id="config" aria-label="Config"></select>
+        <label id="compare-box" hidden><input type="checkbox" id="compare"> Compare Part 1 and Final</label>
+        <button type="submit" id="send" aria-label="Send the question"><svg><use href="#i-send"/></svg></button>
+      </div>
+    </form>
+    <p id="independent">Each question is answered on its own. Earlier questions are not used.</p>
+  </div>
+</main>
+
+<aside id="panel" aria-label="Source file" hidden></aside>
+<div id="live" class="unseen" role="status"></div>
+</body>
+</html>
