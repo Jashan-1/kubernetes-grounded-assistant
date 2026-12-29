@@ -1,0 +1,845 @@
+{
+ "rule": "A core claim is a claim that answers the question. A claim the quotes do not back is also core if it would change what the user does.\nA core claim is proven when the quotes back it. A direct consequence of a quote counts as backed.\nAny other claim is an extra detail. It is counted separately and does not change this mark.\nA statement that the docs do not cover something is not judged.",
+ "items": [
+  {
+   "id": "01",
+   "question": "liveness probe failed, how long until kubernetes moves the pod to another node?",
+   "answer": "The docs say a failed liveness probe causes the kubelet to restart the container; they do not say that it moves the Pod to another node or specify how long that would take. (No version was given, so this is for Kubernetes 1.38.)",
+   "quotes": [
+    {
+     "version": "1.38",
+     "file": "content/en/docs/concepts/workloads/pods/probes.md",
+     "first": 44,
+     "last": 44,
+     "text": "Liveness probes determine when to restart a container.",
+     "url": "https://github.com/kubernetes/website/blob/71fe631b67cfac9e7ee9bf9ba779a79c585faa38/content/en/docs/concepts/workloads/pods/probes.md?plain=1#L44",
+     "before": "is subjected to its [restart policy](/docs/concepts/workloads/pods/pod-lifecycle/#restart-policy).\n\n### Liveness probe {#liveness-probe}\n\n",
+     "after": "\nFor example, liveness probes could catch a deadlock, where an application is\nrunning, but unable to make progress. Restarting a container in such a state\ncan help to make the application more available despite bugs.\n"
+    },
+    {
+     "version": "1.38",
+     "file": "content/en/docs/concepts/workloads/pods/probes.md",
+     "first": 49,
+     "last": 50,
+     "text": "If a container fails its liveness probe more times than the configured tolerance,\nthe kubelet restarts that container.",
+     "url": "https://github.com/kubernetes/website/blob/71fe631b67cfac9e7ee9bf9ba779a79c585faa38/content/en/docs/concepts/workloads/pods/probes.md?plain=1#L49-L50",
+     "before": "For example, liveness probes could catch a deadlock, where an application is\nrunning, but unable to make progress. Restarting a container in such a state\ncan help to make the application more available despite bugs.\n\n",
+     "after": "\nLiveness probes do not wait for readiness probes to succeed. If you want to\nwait before executing a liveness probe, you can either define\n`initialDelaySeconds` or use a [startup probe](#startup-probe).\n"
+    }
+   ]
+  },
+  {
+   "id": "02",
+   "question": "i put runAsNonRoot: true but the image runs as root. will k8s just switch the user for me?",
+   "answer": "No. `runAsNonRoot: true` does not switch the process to another user. The kubelet checks at runtime that the image does not run as UID 0 and fails to start the container if it does. To specify a UID, use `runAsUser`; the docs say it defaults to the image’s configured user if unset. (No version was given, so this is for Kubernetes 1.38.)",
+   "quotes": [
+    {
+     "version": "1.38",
+     "file": "content/en/docs/reference/kubernetes-api/core/pod-v1.md",
+     "first": 2414,
+     "last": 2421,
+     "text": "<tr>\n      <td><code>runAsNonRoot</code><br/><em>boolean</em></td>\n      <td>runAsNonRoot indicates that the container must run as a non-root user. If true, the Kubelet will validate the image at runtime to ensure that it does not run as UID 0 (root) and fail to start the container if it does. If unset or false, no such validation will be performed. May also be set in SecurityContext.  If set in both SecurityContext and PodSecurityContext, the value specified in SecurityContext takes precedence.</td>\n    </tr>\n    <tr>\n      <td><code>runAsUser</code><br/><em>integer</em></td>\n      <td>runAsUser is the UID to run the entrypoint of the container process. Defaults to user specified in image metadata if unspecified. May also be set in SecurityContext.  If set in both SecurityContext and PodSecurityContext, the value specified in SecurityContext takes precedence for that container. Note that this field cannot be set when spec.os.name is windows.</td>\n    </tr>",
+     "url": "https://github.com/kubernetes/website/blob/71fe631b67cfac9e7ee9bf9ba779a79c585faa38/content/en/docs/reference/kubernetes-api/core/pod-v1.md?plain=1#L2414-L2421",
+     "before": "    <tr>\n      <td><code>runAsGroup</code><br/><em>integer</em></td>\n      <td>runAsGroup is the GID to run the entrypoint of the container process. Uses runtime default if unset. May also be set in SecurityContext.  If set in both SecurityContext and PodSecurityContext, the value specified in SecurityContext takes precedence for that container. Note that this field cannot be set when spec.os.name is windows.</td>\n    </tr>\n    ",
+     "after": "\n    <tr>\n      <td><code>seLinuxChangePolicy</code><br/><em>string</em></td>\n      <td>seLinuxChangePolicy defines how the container's SELinux label is applied to all volumes used by the Pod. It has no effect on nodes that do not support SELinux or to volumes does not support SELinux. Valid values are \"MountOption\" and \"Recursive\".  \"Recursive\" means relabeling of all files on all Pod volumes by the container runtime. This may be slow for large volumes, but allows mixing privileged and unprivileged Pods sharing the same volume on the same node.  \"MountOption\" mounts all eligible Pod volumes with `-o context` mount option. This requires all Pods that share the same volume to use the same SELinux label. It is not possible to share the same volume among privileged and unprivileged Pods. Eligible volumes are in-tree FibreChannel and iSCSI volumes, and all CSI volumes whose CSI driver announces SELinux support by setting spec.seLinuxMount: true in their CSIDriver instance. Other volumes are always re-labelled recursively.  If not specified, \"MountOption\" is used.  This field affects only Pods that have SELinux label set, either in PodSecurityContext or in SecurityContext of all containers.  All Pods that use the same volume should use the same seLinuxChangePolicy, otherwise some pods can get stuck in ContainerCreating state. Note that this field cannot be set when spec.os.name is windows.</td>\n    </tr>"
+    }
+   ]
+  },
+  {
+   "id": "03",
+   "question": "k8s 1.35, nodes dont show any declaredFeatures in their status. do we need to switch something on",
+   "answer": "Yes. In Kubernetes 1.35, `NodeDeclaredFeatures` is alpha and disabled by default; enable the `NodeDeclaredFeatures` feature gate for the kubelet. The docs don’t specify the exact configuration steps for turning it on.",
+   "quotes": [
+    {
+     "version": "1.35",
+     "file": "content/en/docs/reference/command-line-tools-reference/feature-gates/NodeDeclaredFeatures.md",
+     "first": 1,
+     "last": 12,
+     "text": "---\ntitle: NodeDeclaredFeatures\ncontent_type: feature_gate\n_build:\n  list: never\n  render: false\n\nstages:\n  - stage: alpha\n    defaultValue: false\n    fromVersion: \"1.35\"\n---",
+     "url": "https://github.com/kubernetes/website/blob/6c86b2a747d46c2d036fae011b0c7402a2133196/content/en/docs/reference/command-line-tools-reference/feature-gates/NodeDeclaredFeatures.md?plain=1#L1-L12",
+     "before": "",
+     "after": "\nEnables Nodes to report supported features via their `.status`. This enables the \nscheduler and admission controller to prevent operations on nodes lacking features\nrequired by the pod. See [Node Declared Features](/docs/concepts/scheduling-eviction/node-declared-features/)."
+    },
+    {
+     "version": "1.35",
+     "file": "content/en/docs/reference/node/node-status.md",
+     "first": 119,
+     "last": 120,
+     "text": "The features are reported by the kubelet as a list of strings in the\n`.status.declaredFeatures` field of the Node object.",
+     "url": "https://github.com/kubernetes/website/blob/6c86b2a747d46c2d036fae011b0c7402a2133196/content/en/docs/reference/node/node-status.md?plain=1#L119-L120",
+     "before": "{{< feature-state feature_gate_name=\"NodeDeclaredFeatures\" >}}\n\nThis field lists specific Kubernetes features that are currently enabled on the\nnode's kubelet via [feature gates](/docs/reference/command-line-tools-reference/feature-gates/).\n",
+     "after": "\n\nThis field is intended for newer features under active development; features that\nhave graduated and no longer require a feature gate are considered baseline and\nare not declared in this field. This reflects the enablement of Kubernetes"
+    }
+   ]
+  },
+  {
+   "id": "04",
+   "question": "on 1.35 can i set cpu and memory for the whole pod instead of each container? do i need to turn something on",
+   "answer": "Yes, in Kubernetes 1.35 you can specify CPU and memory for the whole Pod using the pod-level `spec.resources` fields (e.g., `spec.resources.requests.cpu`, `spec.resources.limits.memory`). This requires the `PodLevelResources` feature gate, which is beta and enabled by default in 1.35. No additional gate is needed just to set the pod‑level resources.",
+   "quotes": [
+    {
+     "version": "1.35",
+     "file": "content/en/docs/concepts/configuration/manage-resources-containers.md",
+     "first": 131,
+     "last": 134,
+     "text": "Provided your cluster has the `PodLevelResources`\n[feature gate](/docs/reference/command-line-tools-reference/feature-gates/) enabled,\nyou can specify resource requests and limits at\nthe Pod level.",
+     "url": "https://github.com/kubernetes/website/blob/6c86b2a747d46c2d036fae011b0c7402a2133196/content/en/docs/concepts/configuration/manage-resources-containers.md?plain=1#L131-L134",
+     "before": "## Pod-level resource specification\n\n{{< feature-state feature_gate_name=\"PodLevelResources\" >}}\n\n",
+     "after": " At the Pod level, Kubernetes {{< skew currentVersion >}}\nonly supports resource requests or limits for specific resource types: `cpu` and /\nor `memory` and / or `hugepages`. With this feature, Kubernetes allows you to declare an overall resource\nbudget for the Pod, which is especially helpful when dealing with a large number of\ncontainers where it can be difficult to accurately gauge individual resource needs."
+    },
+    {
+     "version": "1.35",
+     "file": "content/en/docs/concepts/configuration/manage-resources-containers.md",
+     "first": 142,
+     "last": 147,
+     "text": "For a Pod, you can specify resource limits and requests for CPU and memory by including the following:\n* `spec.resources.limits.cpu`\n* `spec.resources.limits.memory`\n* `spec.resources.limits.hugepages-<size>`\n* `spec.resources.requests.cpu`\n* `spec.resources.requests.memory`",
+     "url": "https://github.com/kubernetes/website/blob/6c86b2a747d46c2d036fae011b0c7402a2133196/content/en/docs/concepts/configuration/manage-resources-containers.md?plain=1#L142-L147",
+     "before": "containers where it can be difficult to accurately gauge individual resource needs.\nAdditionally, it enables containers within a Pod to share idle resources with each\nother, improving resource utilization.\n\n",
+     "after": "\n* `spec.resources.requests.hugepages-<size>`\n\n## Resource units in Kubernetes\n"
+    },
+    {
+     "version": "1.35",
+     "file": "content/en/docs/reference/command-line-tools-reference/feature-gates/PodLevelResources.md",
+     "first": 1,
+     "last": 18,
+     "text": "---\ntitle: PodLevelResources\ncontent_type: feature_gate\n_build:\n  list: never\n  render: false\n\nstages:\n  - stage: alpha\n    defaultValue: false\n    fromVersion: \"1.32\"\n    toVersion: \"1.33\"\n  - stage: beta\n    defaultValue: true\n    fromVersion: \"1.34\"\n---\nEnable _Pod level resources_:  the ability to specify resource requests and limits\nat the Pod level, rather than only for specific containers.",
+     "url": "https://github.com/kubernetes/website/blob/6c86b2a747d46c2d036fae011b0c7402a2133196/content/en/docs/reference/command-line-tools-reference/feature-gates/PodLevelResources.md?plain=1#L1-L18",
+     "before": "",
+     "after": ""
+    }
+   ]
+  },
+  {
+   "id": "05",
+   "question": "k8s 1.37: want an emptyDir at /tmp with the sticky bit so users cant delete each others files. yaml?",
+   "answer": "apiVersion: v1\nkind: Pod\nmetadata:\n  name: emptydir-sticky-demo\nspec:\n  containers:\n  - name: test-container\n    image: registry.k8s.io/busybox\n    command: [\"sleep\", \"3600\"]\n    volumeMounts:\n    - name: tmp-volume\n      mountPath: /tmp\n  volumes:\n  - name: tmp-volume\n    emptyDir:\n      mode: 01777",
+   "quotes": [
+    {
+     "version": "1.37",
+     "file": "content/en/docs/reference/storage/volume-types.md",
+     "first": 128,
+     "last": 129,
+     "text": "The `emptyDir.mode` field lets you set Unix permission bits on the emptyDir directory,\nspecifying a value between `0000` and `01777` (octal).",
+     "url": "https://github.com/kubernetes/website/blob/d443828423edf828d2ce50f05c2d394357c99bf9/content/en/docs/reference/storage/volume-types.md?plain=1#L128-L129",
+     "before": "{{< /caution >}}\n\n{{< feature-state feature_gate_name=\"EmptyDirVolumeMode\" >}}\n\n",
+     "after": " This follows the same pattern as the\n`defaultMode` field on Secret and ConfigMap volumes. If `mode` is not specified, the\ndirectory is created with the default `0777` permissions.\n\nSetting a custom mode is useful when you want to restrict access to owner and group only"
+    },
+    {
+     "version": "1.37",
+     "file": "content/en/docs/tasks/configure-pod-container/configure-emptydir-volume-mode.md",
+     "first": 27,
+     "last": 28,
+     "text": "The `emptyDir.mode` field lets you set Unix permission bits (from `0000` to `01777` in octal)\non the volume directory.",
+     "url": "https://github.com/kubernetes/website/blob/d443828423edf828d2ce50f05c2d394357c99bf9/content/en/docs/tasks/configure-pod-container/configure-emptydir-volume-mode.md?plain=1#L27-L28",
+     "before": "<!-- steps -->\n\n## Create a Pod that uses an emptyDir volume with custom permissions {#create-pod}\n\n",
+     "after": " If not specified, the directory is created with the default `0777`\npermissions.\n\nFor example, to create a shared `/tmp` directory with the sticky bit set so that only file\nowners can delete their own files:"
+    },
+    {
+     "version": "1.37",
+     "file": "content/en/examples/pods/emptydir-volume-mode.yaml",
+     "first": 1,
+     "last": 16,
+     "text": "apiVersion: v1\nkind: Pod\nmetadata:\n  name: emptydir-mode-demo\nspec:\n  containers:\n  - image: registry.k8s.io/busybox\n    name: test-container\n    command: [\"sleep\", \"3600\"]\n    volumeMounts:\n    - mountPath: /tmp\n      name: tmp-volume\n  volumes:\n  - name: tmp-volume\n    emptyDir:\n      mode: 01777",
+     "url": "https://github.com/kubernetes/website/blob/d443828423edf828d2ce50f05c2d394357c99bf9/content/en/examples/pods/emptydir-volume-mode.yaml#L1-L16",
+     "before": "",
+     "after": ""
+    }
+   ]
+  },
+  {
+   "id": "06",
+   "question": "pod is in CrashLoopBackOff and the logs are empty because it just restarted, how do i see why it died",
+   "answer": "The docs suggest inspecting Pod events with `kubectl describe pod <name-of-pod>` for hints about the cause. They don’t specify how to retrieve logs from a previous container restart. (No version was given, so this is for Kubernetes 1.38.)",
+   "quotes": [
+    {
+     "version": "1.38",
+     "file": "content/en/docs/concepts/workloads/pods/pod-lifecycle.md",
+     "first": 242,
+     "last": 243,
+     "text": "1. **Inspect events**: Use `kubectl describe pod <name-of-pod>` to see events\n   for the Pod, which can provide hints about configuration or resource issues.",
+     "url": "https://github.com/kubernetes/website/blob/71fe631b67cfac9e7ee9bf9ba779a79c585faa38/content/en/docs/concepts/workloads/pods/pod-lifecycle.md?plain=1#L242-L243",
+     "before": "To investigate the root cause of a `CrashLoopBackOff` issue, a user can:\n\n1. **Check logs**: Use `kubectl logs <name-of-pod>` to check the logs of the container.\n   This is often the most direct way to diagnose the issue causing the crashes.\n",
+     "after": "\n1. **Review configuration**: Ensure that the Pod configuration, including\n   environment variables and mounted volumes, is correct and that all required\n   external resources are available.\n1. **Check resource limits**: Make sure that the container has enough CPU"
+    }
+   ]
+  },
+  {
+   "id": "07",
+   "question": "kubeadm certs expire next week. how do i renew them all and is there anything to restart after",
+   "answer": "Run `kubeadm certs renew all` on every control-plane node if your cluster has a replicated control plane. Renewal runs regardless of expiration date. Afterward, restart the control-plane Pods so the renewed certificates take effect; dynamic certificate reload is not supported for all components and certificates. (No version was given, so this is for Kubernetes 1.38.)",
+   "quotes": [
+    {
+     "version": "1.38",
+     "file": "content/en/docs/reference/setup-tools/kubeadm/generated/kubeadm_certs/kubeadm_certs_renew_all.md",
+     "first": 18,
+     "last": 18,
+     "text": "Renewals are run unconditionally, regardless of expiration date.",
+     "url": "https://github.com/kubernetes/website/blob/71fe631b67cfac9e7ee9bf9ba779a79c585faa38/content/en/docs/reference/setup-tools/kubeadm/generated/kubeadm_certs/kubeadm_certs_renew_all.md?plain=1#L18",
+     "before": "\n### Synopsis\n\n\nRenew all known certificates necessary to run the control plane. ",
+     "after": " Renewals can also be run individually for more control.\n\n```\nkubeadm certs renew all [flags]\n```"
+    },
+    {
+     "version": "1.38",
+     "file": "content/en/docs/reference/setup-tools/kubeadm/generated/kubeadm_certs/kubeadm_certs_renew_all.md",
+     "first": 20,
+     "last": 22,
+     "text": "```\nkubeadm certs renew all [flags]\n```",
+     "url": "https://github.com/kubernetes/website/blob/71fe631b67cfac9e7ee9bf9ba779a79c585faa38/content/en/docs/reference/setup-tools/kubeadm/generated/kubeadm_certs/kubeadm_certs_renew_all.md?plain=1#L20-L22",
+     "before": "\n\nRenew all known certificates necessary to run the control plane. Renewals are run unconditionally, regardless of expiration date. Renewals can also be run individually for more control.\n\n",
+     "after": "\n\n### Options\n\n   <table style=\"width: 100%; table-layout: fixed;\">"
+    },
+    {
+     "version": "1.38",
+     "file": "content/en/docs/tasks/administer-cluster/kubeadm/kubeadm-certs.md",
+     "first": 217,
+     "last": 218,
+     "text": "If you are running cluster with a replicated control\nplane, this command needs to be executed on all the control-plane nodes.",
+     "url": "https://github.com/kubernetes/website/blob/71fe631b67cfac9e7ee9bf9ba779a79c585faa38/content/en/docs/tasks/administer-cluster/kubeadm/kubeadm-certs.md?plain=1#L217-L218",
+     "before": "\n## Manual certificate renewal\n\nYou can renew your certificates manually at any time with the `kubeadm certs renew` command,\nwith the appropriate command line options. ",
+     "after": "\n\nThis command performs the renewal using CA (or front-proxy-CA) certificate and key stored in `/etc/kubernetes/pki`.\n\n`kubeadm certs renew` uses the existing certificates as the authoritative source for attributes"
+    },
+    {
+     "version": "1.38",
+     "file": "content/en/docs/tasks/administer-cluster/kubeadm/kubeadm-certs.md",
+     "first": 228,
+     "last": 229,
+     "text": "After running the command you should restart the control plane Pods. This is required since\ndynamic certificate reload is currently not supported for all components and certificates.",
+     "url": "https://github.com/kubernetes/website/blob/71fe631b67cfac9e7ee9bf9ba779a79c585faa38/content/en/docs/tasks/administer-cluster/kubeadm/kubeadm-certs.md?plain=1#L228-L229",
+     "before": "ConfigMap.\nEven so, the Kubernetes project recommends keeping the served certificate and the associated\nvalues in that ConfigMap synchronized, to avoid any risk of confusion.\n\n",
+     "after": "\n[Static Pods](/docs/tasks/configure-pod-container/static-pod/) are managed by the local kubelet\nand not by the API Server, thus kubectl cannot be used to delete and restart them.\nTo restart a static Pod you can temporarily remove its manifest file from `/etc/kubernetes/manifests/`\nand wait for 20 seconds (see the `fileCheckFrequency` value in [KubeletConfiguration struct](/docs/reference/config-api/kubelet-config.v1beta1/))."
+    }
+   ]
+  },
+  {
+   "id": "08",
+   "question": "deleted something and its just hanging there, yaml has a finalizers list in it. what is that for",
+   "answer": "Finalizers are keys that tell Kubernetes to keep an object in a terminating state until each controller that added a finalizer has finished its cleanup work and removes its entry; while any finalizer remains the object cannot be fully deleted, so a hanging resource with a finalizers list is waiting for those finalizers to be cleared. (No version was given, so this is for Kubernetes 1.38.)",
+   "quotes": [
+    {
+     "version": "1.38",
+     "file": "content/en/docs/tasks/extend-kubernetes/custom-resources/custom-resource-definitions.md",
+     "first": 550,
+     "last": 550,
+     "text": "*Finalizers* allow controllers to implement asynchronous pre-delete hooks.",
+     "url": "https://github.com/kubernetes/website/blob/71fe631b67cfac9e7ee9bf9ba779a79c585faa38/content/en/docs/tasks/extend-kubernetes/custom-resources/custom-resource-definitions.md?plain=1#L550",
+     "before": "## Advanced topics\n\n### Finalizers\n\n",
+     "after": "\nCustom objects support finalizers similar to built-in objects.\n\nYou can add a finalizer to a custom object like this:\n"
+    },
+    {
+     "version": "1.38",
+     "file": "content/en/docs/tasks/extend-kubernetes/custom-resources/custom-resource-definitions.md",
+     "first": 566,
+     "last": 572,
+     "text": "The first delete request on an object with finalizers sets a value for the\n`metadata.deletionTimestamp` field but does not delete it. Once this value is set,\nentries in the `finalizers` list can only be removed. While any finalizers remain it is also\nimpossible to force the deletion of an object.\n\nWhen the `metadata.deletionTimestamp` field is set, controllers watching the object execute any\nfinalizers they handle and remove the finalizer from the list after they are done.",
+     "url": "https://github.com/kubernetes/website/blob/71fe631b67cfac9e7ee9bf9ba779a79c585faa38/content/en/docs/tasks/extend-kubernetes/custom-resources/custom-resource-definitions.md?plain=1#L566-L572",
+     "before": "\nIdentifiers of custom finalizers consist of a domain name, a forward slash and the name of\nthe finalizer. Any controller can add a finalizer to any object's list of finalizers.\n\n",
+     "after": " It is the\nresponsibility of each controller to remove its finalizer from the list.\n\nThe value of `metadata.deletionGracePeriodSeconds` controls the interval between polling updates.\n"
+    },
+    {
+     "version": "1.38",
+     "file": "content/en/docs/tasks/extend-kubernetes/custom-resources/custom-resource-definitions.md",
+     "first": 577,
+     "last": 578,
+     "text": "Once the list of finalizers is empty, meaning all finalizers have been executed, the resource is\ndeleted by Kubernetes.",
+     "url": "https://github.com/kubernetes/website/blob/71fe631b67cfac9e7ee9bf9ba779a79c585faa38/content/en/docs/tasks/extend-kubernetes/custom-resources/custom-resource-definitions.md?plain=1#L577-L578",
+     "before": "responsibility of each controller to remove its finalizer from the list.\n\nThe value of `metadata.deletionGracePeriodSeconds` controls the interval between polling updates.\n\n",
+     "after": "\n\n### Validation\n\nCustom resources are validated via"
+    }
+   ]
+  },
+  {
+   "id": "09",
+   "question": "changed a configmap but the app still sees the old value, is that normal?",
+   "answer": "Yes, it can be normal. If the ConfigMap value is supplied as a Pod environment variable, changing the ConfigMap does not update that variable in an already-running Pod; replace the Pods (for example, restart the Deployment) for them to use the new value. For a ConfigMap mounted as a volume, the Pod receives the updated files, but the application must poll for changes or watch for file updates to notice them. The docs do not say which method your app uses, so I can’t tell which case applies. (No version was given, so this is for Kubernetes 1.38.)",
+   "quotes": [
+    {
+     "version": "1.38",
+     "file": "content/en/docs/tutorials/configuration/updating-configuration-via-a-configmap.md",
+     "first": 134,
+     "last": 138,
+     "text": "When you have a ConfigMap that is mapped into a running Pod using either a\n`configMap` volume or a `projected` volume, and you update that ConfigMap,\nthe running Pod sees the update almost immediately.  \nHowever, your application only sees the change if it is written to either poll for changes,\nor watch for file updates.",
+     "url": "https://github.com/kubernetes/website/blob/71fe631b67cfac9e7ee9bf9ba779a79c585faa38/content/en/docs/tutorials/configuration/updating-configuration-via-a-configmap.md?plain=1#L134-L138",
+     "before": "Thu Jan  4 14:12:06 UTC 2024 My preferred sport is cricket\nThu Jan  4 14:12:16 UTC 2024 My preferred sport is cricket\n```\n\n",
+     "after": "  \nAn application that loads its configuration once at startup will not notice a change.\n\n{{< alert color=\"info\" title=\"Note\" >}}\nThe total delay from the moment when the ConfigMap is updated to the moment when"
+    },
+    {
+     "version": "1.38",
+     "file": "content/en/docs/tutorials/configuration/updating-configuration-via-a-configmap.md",
+     "first": 246,
+     "last": 249,
+     "text": "Although the value of the key inside the ConfigMap has changed, the environment variable\nin the Pod still shows the earlier value. This is because environment variables for a\nprocess running inside a Pod are **not** updated when the source data changes; if you\nwanted to force an update, you would need to have Kubernetes replace your existing Pods.",
+     "url": "https://github.com/kubernetes/website/blob/71fe631b67cfac9e7ee9bf9ba779a79c585faa38/content/en/docs/tutorials/configuration/updating-configuration-via-a-configmap.md?plain=1#L246-L249",
+     "before": "Thu Jan  4 16:13:26 UTC 2024 The basket is full of apples\n```\n\n{{< alert color=\"info\" title=\"Note\" >}}\n",
+     "after": "\nThe new Pods would then run with the updated information.\n{{< /alert >}}\n\nYou can trigger that replacement. Perform a rollout for the Deployment, using"
+    },
+    {
+     "version": "1.38",
+     "file": "content/en/docs/tutorials/configuration/updating-configuration-via-a-configmap.md",
+     "first": 253,
+     "last": 254,
+     "text": "Perform a rollout for the Deployment, using\n[`kubectl rollout`](/docs/reference/kubectl/generated/kubectl_rollout/):",
+     "url": "https://github.com/kubernetes/website/blob/71fe631b67cfac9e7ee9bf9ba779a79c585faa38/content/en/docs/tutorials/configuration/updating-configuration-via-a-configmap.md?plain=1#L253-L254",
+     "before": "wanted to force an update, you would need to have Kubernetes replace your existing Pods.\nThe new Pods would then run with the updated information.\n{{< /alert >}}\n\nYou can trigger that replacement. ",
+     "after": "\n\n```shell\n# Trigger the rollout\nkubectl rollout restart deployment configmap-env-var"
+    }
+   ]
+  },
+  {
+   "id": "10",
+   "question": "how to back up etcd and put it back if everything goes wrong",
+   "answer": "For Kubernetes 1.38, back up etcd regularly; the docs say its snapshot contains all Kubernetes state and critical information, so encrypt the snapshot files. You can create a snapshot with etcd’s built-in method, for example: `ETCDCTL_API=3 etcdctl --endpoints $ENDPOINT snapshot save snapshot.db`. If the etcd data is on a backup-capable storage volume, you can instead create a volume snapshot.\n\nThe docs also show how to verify a snapshot using `etcdutl --write-out=table snapshot status snapshot.db`. They explain that a backup may help restore the cluster after a failed restart, but do not provide general steps for restoring a snapshot after a disaster. They do describe one specific recovery case: after an etcd upgrade failure where automatic rollback does not work, the local etcd backup under `/etc/kubernetes/tmp/kubeadm-backup-etcd-<date>-<time>` can be manually restored in `/var/lib/etcd`; with external etcd, that backup folder is empty. (No version was given, so this is for Kubernetes 1.38.)",
+   "quotes": [
+    {
+     "version": "1.38",
+     "file": "content/en/docs/tasks/administer-cluster/cluster-shutdown-and-restart.md",
+     "first": 40,
+     "last": 40,
+     "text": "If your Kubernetes cluster uses etcd as its backing store, make sure to create an [etcd backup](/docs/tasks/administer-cluster/configure-upgrade-etcd/#backing-up-an-etcd-cluster). This backup may be useful in restoring the cluster if restarting the cluster does not work.",
+     "url": "https://github.com/kubernetes/website/blob/71fe631b67cfac9e7ee9bf9ba779a79c585faa38/content/en/docs/tasks/administer-cluster/cluster-shutdown-and-restart.md?plain=1#L40",
+     "before": "Note that various certificates may have different expiration dates.\n\n## (Optional) Backup an etcd cluster\n\n",
+     "after": "\n\n{{< note >}}\n- This procedure terminates workloads normally to prevent data corruption, but if necessary, back up the workloads. Check the backup method for each workload.\n- Cluster shutdown will be executed by the cluster administrator, but workload backups may needed be executed by the people responsible for each individual workload."
+    },
+    {
+     "version": "1.38",
+     "file": "content/en/docs/tasks/administer-cluster/configure-upgrade-etcd.md",
+     "first": 285,
+     "last": 292,
+     "text": "Periodically backing up the etcd\ncluster data is important to recover Kubernetes clusters under disaster\nscenarios, such as losing all control plane nodes. The snapshot file contains\nall the Kubernetes state and critical information. In order to keep the\nsensitive Kubernetes data safe, encrypt the snapshot files.\n\nBacking up an etcd cluster can be accomplished in two ways: etcd built-in\nsnapshot and volume snapshot.",
+     "url": "https://github.com/kubernetes/website/blob/71fe631b67cfac9e7ee9bf9ba779a79c585faa38/content/en/docs/tasks/administer-cluster/configure-upgrade-etcd.md?plain=1#L285-L292",
+     "before": "[etcd reconfiguration documentation](https://etcd.io/docs/current/op-guide/runtime-configuration/#remove-a-member).\n\n## Backing up an etcd cluster\n\nAll Kubernetes objects are stored in etcd. ",
+     "after": "\n\n### Built-in snapshot\n\netcd supports built-in snapshot. A snapshot may either be created from a live"
+    },
+    {
+     "version": "1.38",
+     "file": "content/en/docs/tasks/administer-cluster/configure-upgrade-etcd.md",
+     "first": 296,
+     "last": 296,
+     "text": "etcd supports built-in snapshot.",
+     "url": "https://github.com/kubernetes/website/blob/71fe631b67cfac9e7ee9bf9ba779a79c585faa38/content/en/docs/tasks/administer-cluster/configure-upgrade-etcd.md?plain=1#L296",
+     "before": "snapshot and volume snapshot.\n\n### Built-in snapshot\n\n",
+     "after": " A snapshot may either be created from a live\nmember with the `etcdctl snapshot save` command or by copying the\n`member/snap/db` file from an etcd\n[data directory](https://etcd.io/docs/current/op-guide/configuration/#--data-dir)\nthat is not currently used by an etcd process. Creating the snapshot will"
+    },
+    {
+     "version": "1.38",
+     "file": "content/en/docs/tasks/administer-cluster/configure-upgrade-etcd.md",
+     "first": 306,
+     "last": 308,
+     "text": "```shell\nETCDCTL_API=3 etcdctl --endpoints $ENDPOINT snapshot save snapshot.db\n```",
+     "url": "https://github.com/kubernetes/website/blob/71fe631b67cfac9e7ee9bf9ba779a79c585faa38/content/en/docs/tasks/administer-cluster/configure-upgrade-etcd.md?plain=1#L306-L308",
+     "before": "\nBelow is an example for creating a snapshot of the keyspace served by\n`$ENDPOINT` to the file `snapshot.db`:\n\n",
+     "after": "\n\nVerify the snapshot:\n\n{{< tabs name=\"etcd_verify_snapshot\" >}}"
+    },
+    {
+     "version": "1.38",
+     "file": "content/en/docs/tasks/administer-cluster/configure-upgrade-etcd.md",
+     "first": 314,
+     "last": 318,
+     "text": "The below example depicts the usage of the `etcdutl` tool for verifying a snapshot:\n\n   ```shell\n   etcdutl --write-out=table snapshot status snapshot.db \n   ```",
+     "url": "https://github.com/kubernetes/website/blob/71fe631b67cfac9e7ee9bf9ba779a79c585faa38/content/en/docs/tasks/administer-cluster/configure-upgrade-etcd.md?plain=1#L314-L318",
+     "before": "Verify the snapshot:\n\n{{< tabs name=\"etcd_verify_snapshot\" >}}\n{{% tab name=\"Use etcdutl\" %}}\n   ",
+     "after": "\n\n   This should generate an output resembling the example provided below:\n\n   ```console"
+    },
+    {
+     "version": "1.38",
+     "file": "content/en/docs/tasks/administer-cluster/configure-upgrade-etcd.md",
+     "first": 363,
+     "last": 365,
+     "text": "If etcd is running on a storage volume that supports backup, such as Amazon\nElastic Block Store, back up etcd data by creating a snapshot of the storage\nvolume.",
+     "url": "https://github.com/kubernetes/website/blob/71fe631b67cfac9e7ee9bf9ba779a79c585faa38/content/en/docs/tasks/administer-cluster/configure-upgrade-etcd.md?plain=1#L363-L365",
+     "before": "{{< /tabs >}}\n\n### Volume snapshot\n\n",
+     "after": "\n\n### Snapshot using etcdctl options\n\nWe can also create the snapshot using various options given by etcdctl. For example: "
+    },
+    {
+     "version": "1.38",
+     "file": "content/en/docs/tasks/administer-cluster/kubeadm/kubeadm-upgrade.md",
+     "first": 324,
+     "last": 324,
+     "text": "During upgrade kubeadm writes the following backup folders under `/etc/kubernetes/tmp`:",
+     "url": "https://github.com/kubernetes/website/blob/71fe631b67cfac9e7ee9bf9ba779a79c585faa38/content/en/docs/tasks/administer-cluster/kubeadm/kubeadm-upgrade.md?plain=1#L324",
+     "before": "This command is idempotent and eventually makes sure that the actual state is the desired state you declare.\n\nTo recover from a bad state, you can also run `sudo kubeadm upgrade apply --force` without changing the version that your cluster is running.\n\n",
+     "after": "\n\n- `kubeadm-backup-etcd-<date>-<time>`\n- `kubeadm-backup-manifests-<date>-<time>`\n"
+    },
+    {
+     "version": "1.38",
+     "file": "content/en/docs/tasks/administer-cluster/kubeadm/kubeadm-upgrade.md",
+     "first": 329,
+     "last": 331,
+     "text": "`kubeadm-backup-etcd` contains a backup of the local etcd member data for this control plane Node.\nIn case of an etcd upgrade failure and if the automatic rollback does not work, the contents of this folder\ncan be manually restored in `/var/lib/etcd`. In case external etcd is used, this backup folder will be empty.",
+     "url": "https://github.com/kubernetes/website/blob/71fe631b67cfac9e7ee9bf9ba779a79c585faa38/content/en/docs/tasks/administer-cluster/kubeadm/kubeadm-upgrade.md?plain=1#L329-L331",
+     "before": "\n- `kubeadm-backup-etcd-<date>-<time>`\n- `kubeadm-backup-manifests-<date>-<time>`\n\n",
+     "after": "\n\n`kubeadm-backup-manifests` contains a backup of the static Pod manifest files for this control plane Node.\nIn case of a upgrade failure and if the automatic rollback does not work, the contents of this folder can be\nmanually restored in `/etc/kubernetes/manifests`. If for some reason there is no difference between a pre-upgrade"
+    }
+   ]
+  },
+  {
+   "id": "11",
+   "question": "show me yaml for a pod that gets an env var from a secret",
+   "answer": "A pod can obtain an environment variable from a Secret using `valueFrom.secretKeyRef`, for example:\napiVersion: v1\nkind: Pod\nmetadata:\n  name: env-single-secret\nspec:\n  containers:\n  - name: envars-test-container\n    image: nginx\n    env:\n    - name: SECRET_USERNAME\n      valueFrom:\n        secretKeyRef:\n          name: backend-user\n          key: backend-username (No version was given, so this is for Kubernetes 1.38.)",
+   "quotes": [
+    {
+     "version": "1.38",
+     "file": "content/en/examples/pods/inject/pod-single-secret-env-variable.yaml",
+     "first": 1,
+     "last": 14,
+     "text": "apiVersion: v1\nkind: Pod\nmetadata:\n  name: env-single-secret\nspec:\n  containers:\n  - name: envars-test-container\n    image: nginx\n    env:\n    - name: SECRET_USERNAME\n      valueFrom:\n        secretKeyRef:\n          name: backend-user\n          key: backend-username",
+     "url": "https://github.com/kubernetes/website/blob/71fe631b67cfac9e7ee9bf9ba779a79c585faa38/content/en/examples/pods/inject/pod-single-secret-env-variable.yaml#L1-L14",
+     "before": "",
+     "after": ""
+    }
+   ]
+  },
+  {
+   "id": "12",
+   "question": "after going from 1.36 to 1.37 the GangScheduling feature gate isnt recognised anymore, what happened to it",
+   "answer": "In Kubernetes 1.36 the GangScheduling feature gate existed as an alpha‑stage gate with default false. In Kubernetes 1.37 the GangScheduling feature gate was removed. Its functionality was merged into the GenericWorkload feature gate in 1.37.",
+   "quotes": [
+    {
+     "version": "1.36",
+     "file": "content/en/docs/reference/command-line-tools-reference/feature-gates/GangScheduling.md",
+     "first": 1,
+     "last": 12,
+     "text": "---\ntitle: GangScheduling\ncontent_type: feature_gate\n_build:\n  list: never\n  render: false\n\nstages:\n  - stage: alpha\n    defaultValue: false\n    fromVersion: \"1.35\"\n---",
+     "url": "https://github.com/kubernetes/website/blob/48085192be509fff40d1372c2e228e221af55448/content/en/docs/reference/command-line-tools-reference/feature-gates/GangScheduling.md?plain=1#L1-L12",
+     "before": "",
+     "after": "\n\nEnables the GangScheduling plugin in kube-scheduler, which implements \"all-or-nothing\"\nscheduling algorithm. The [Workload API](/docs/concepts/workloads/workload-api/) is used\nto express the requirements."
+    },
+    {
+     "version": "1.37",
+     "file": "content/en/docs/reference/command-line-tools-reference/feature-gates/GangScheduling.md",
+     "first": 1,
+     "last": 15,
+     "text": "---\ntitle: GangScheduling\ncontent_type: feature_gate\n_build:\n  list: never\n  render: false\n\nstages:\n  - stage: alpha\n    defaultValue: false\n    fromVersion: \"1.35\"\n    toVersion: \"1.36\"\n\nremoved: true\n---",
+     "url": "https://github.com/kubernetes/website/blob/d443828423edf828d2ce50f05c2d394357c99bf9/content/en/docs/reference/command-line-tools-reference/feature-gates/GangScheduling.md?plain=1#L1-L15",
+     "before": "",
+     "after": "\n\nEnables the GangScheduling plugin in kube-scheduler, which implements \"all-or-nothing\"\nscheduling algorithm. The [Workload API](/docs/concepts/workloads/workload-api/) is used\nto express the requirements."
+    },
+    {
+     "version": "1.37",
+     "file": "content/en/docs/reference/command-line-tools-reference/feature-gates/GangScheduling.md",
+     "first": 21,
+     "last": 21,
+     "text": "This feature gate was removed in 1.37 and merged together with the `GenericWorkload` feature gate.",
+     "url": "https://github.com/kubernetes/website/blob/d443828423edf828d2ce50f05c2d394357c99bf9/content/en/docs/reference/command-line-tools-reference/feature-gates/GangScheduling.md?plain=1#L21",
+     "before": "Enables the GangScheduling plugin in kube-scheduler, which implements \"all-or-nothing\"\nscheduling algorithm. The [Workload API](/docs/concepts/workloads/workload-api/) is used\nto express the requirements.\n\n",
+     "after": ""
+    }
+   ]
+  },
+  {
+   "id": "13",
+   "question": "new pod just sits in Pending forever. where do i look and what is it usually",
+   "answer": "To investigate a pod that remains Pending, run `kubectl describe pod <pod-name>` to see its state and recent events. The describe output will include scheduler messages explaining why the pod cannot be scheduled. Common reasons are insufficient cluster resources (CPU or memory) or using a hostPort that limits scheduling. The scheduler may emit a `FailedScheduling` event, which you can view with `kubectl describe pod <pod> | grep -A 9999999999 Events`. Typical messages indicate lack of CPU, memory, or node taints, suggesting you need to free resources, add nodes, or adjust requests. (No version was given, so this is for Kubernetes 1.38.)",
+   "quotes": [
+    {
+     "version": "1.38",
+     "file": "content/en/docs/concepts/configuration/manage-resources-containers.md",
+     "first": 628,
+     "last": 629,
+     "text": "If the scheduler cannot find any node where a Pod can fit, the Pod remains\nunscheduled until a place can be found.",
+     "url": "https://github.com/kubernetes/website/blob/71fe631b67cfac9e7ee9bf9ba779a79c585faa38/content/en/docs/concepts/configuration/manage-resources-containers.md?plain=1#L628-L629",
+     "before": "## Troubleshooting\n\n### My Pods are pending with event message `FailedScheduling`\n\n",
+     "after": " An\n[Event](/docs/reference/kubernetes-api/cluster-resources/event-v1/) is produced\neach time the scheduler fails to find a place for the Pod. You can use `kubectl`\nto view the events for a Pod; for example:\n"
+    },
+    {
+     "version": "1.38",
+     "file": "content/en/docs/concepts/configuration/manage-resources-containers.md",
+     "first": 631,
+     "last": 646,
+     "text": "You can use `kubectl`\nto view the events for a Pod; for example:\n\n```shell\nkubectl describe pod frontend | grep -A 9999999999 Events\n```\n```\nEvents:\n  Type     Reason            Age   From               Message\n  ----     ------            ----  ----               -------\n  Warning  FailedScheduling  23s   default-scheduler  0/42 nodes available: insufficient cpu\n```\n\nIn the preceding example, the Pod named \"frontend\" fails to be scheduled due to\ninsufficient CPU resource on any node. Similar error messages can also suggest\nfailure due to insufficient memory (PodExceedsFreeMemory).",
+     "url": "https://github.com/kubernetes/website/blob/71fe631b67cfac9e7ee9bf9ba779a79c585faa38/content/en/docs/concepts/configuration/manage-resources-containers.md?plain=1#L631-L646",
+     "before": "\nIf the scheduler cannot find any node where a Pod can fit, the Pod remains\nunscheduled until a place can be found. An\n[Event](/docs/reference/kubernetes-api/cluster-resources/event-v1/) is produced\neach time the scheduler fails to find a place for the Pod. ",
+     "after": " In general, if a Pod\nis pending with a message of this type, there are several things to try:\n\n- Add more nodes to the cluster.\n- Terminate unneeded Pods to make room for pending Pods."
+    },
+    {
+     "version": "1.38",
+     "file": "content/en/docs/concepts/configuration/manage-resources-containers.md",
+     "first": 649,
+     "last": 656,
+     "text": "- Add more nodes to the cluster.\n- Terminate unneeded Pods to make room for pending Pods.\n- Check that the Pod is not larger than all the nodes. For example, if all the\n  nodes have a capacity of `cpu: 1`, then a Pod with a request of `cpu: 1.1` will\n  never be scheduled.\n- Check for node taints. If most of your nodes are tainted, and the new Pod does\n  not tolerate that taint, the scheduler only considers placements onto the\n  remaining nodes that don't have that taint.",
+     "url": "https://github.com/kubernetes/website/blob/71fe631b67cfac9e7ee9bf9ba779a79c585faa38/content/en/docs/concepts/configuration/manage-resources-containers.md?plain=1#L649-L656",
+     "before": "insufficient CPU resource on any node. Similar error messages can also suggest\nfailure due to insufficient memory (PodExceedsFreeMemory). In general, if a Pod\nis pending with a message of this type, there are several things to try:\n\n",
+     "after": "\n\nYou can check node capacities and amounts allocated with the\n`kubectl describe nodes` command. For example:\n"
+    },
+    {
+     "version": "1.38",
+     "file": "content/en/docs/tasks/debug/debug-application/debug-pods.md",
+     "first": 29,
+     "last": 34,
+     "text": "Check the current\nstate of the Pod and recent events with the following command:\n\n```shell\nkubectl describe pods ${POD_NAME}\n```",
+     "url": "https://github.com/kubernetes/website/blob/71fe631b67cfac9e7ee9bf9ba779a79c585faa38/content/en/docs/tasks/debug/debug-application/debug-pods.md?plain=1#L29-L34",
+     "before": "   * [Debugging Services](#debugging-services)\n\n### Debugging Pods\n\nThe first step in debugging a Pod is taking a look at it. ",
+     "after": "\n\nLook at the state of the containers in the pod. Are they all `Running`?\nHave there been recent restarts?\n"
+    },
+    {
+     "version": "1.38",
+     "file": "content/en/docs/tasks/debug/debug-application/debug-pods.md",
+     "first": 43,
+     "last": 43,
+     "text": "If a Pod is stuck in `Pending` it means that it can not be scheduled onto a node.",
+     "url": "https://github.com/kubernetes/website/blob/71fe631b67cfac9e7ee9bf9ba779a79c585faa38/content/en/docs/tasks/debug/debug-application/debug-pods.md?plain=1#L43",
+     "before": "Continue debugging depending on the state of the pods.\n\n#### My pod stays pending\n\n",
+     "after": "\nGenerally this is because there are insufficient resources of one type or another\nthat prevent scheduling. Look at the output of the `kubectl describe ...` command above.\nThere should be messages from the scheduler about why it can not schedule your pod.\nReasons include:"
+    },
+    {
+     "version": "1.38",
+     "file": "content/en/docs/tasks/debug/debug-application/debug-pods.md",
+     "first": 45,
+     "last": 46,
+     "text": "Look at the output of the `kubectl describe ...` command above.\nThere should be messages from the scheduler about why it can not schedule your pod.",
+     "url": "https://github.com/kubernetes/website/blob/71fe631b67cfac9e7ee9bf9ba779a79c585faa38/content/en/docs/tasks/debug/debug-application/debug-pods.md?plain=1#L45-L46",
+     "before": "#### My pod stays pending\n\nIf a Pod is stuck in `Pending` it means that it can not be scheduled onto a node.\nGenerally this is because there are insufficient resources of one type or another\nthat prevent scheduling. ",
+     "after": "\nReasons include:\n\n* **You don't have enough resources**: You may have exhausted the supply of CPU\n  or Memory in your cluster, in this case you need to delete Pods, adjust resource"
+    },
+    {
+     "version": "1.38",
+     "file": "content/en/docs/tasks/debug/debug-application/debug-pods.md",
+     "first": 49,
+     "last": 57,
+     "text": "* **You don't have enough resources**: You may have exhausted the supply of CPU\n  or Memory in your cluster, in this case you need to delete Pods, adjust resource\n  requests, or add new nodes to your cluster. See [Compute Resources document](/docs/concepts/configuration/manage-resources-containers/)\n  for more information.\n\n* **You are using `hostPort`**: When you bind a Pod to a `hostPort` there are a\n  limited number of places that pod can be scheduled. In most cases, `hostPort`\n  is unnecessary, try using a Service object to expose your Pod.  If you do require\n  `hostPort` then you can only schedule as many Pods as there are nodes in your Kubernetes cluster.",
+     "url": "https://github.com/kubernetes/website/blob/71fe631b67cfac9e7ee9bf9ba779a79c585faa38/content/en/docs/tasks/debug/debug-application/debug-pods.md?plain=1#L49-L57",
+     "before": "that prevent scheduling. Look at the output of the `kubectl describe ...` command above.\nThere should be messages from the scheduler about why it can not schedule your pod.\nReasons include:\n\n",
+     "after": "\n\n\n#### My pod stays waiting\n"
+    }
+   ]
+  },
+  {
+   "id": "14",
+   "question": "whats different about memory qos in 1.37 compared to 1.36",
+   "answer": "In Kubernetes 1.36, Memory QoS is alpha; in 1.37, it is beta and enabled by default as a feature gate. The behavior is not enabled by default in either version’s kubelet configuration: in 1.37, you must configure `memoryThrottlingFactor` for throttling or `memoryReservationPolicy` for memory protection. The 1.37 docs also describe throttling for Burstable and BestEffort containers when `memoryThrottlingFactor` is set, and provide instructions for disabling or rolling back Memory QoS; those details are not present in the 1.36 documentation provided here. The docs show that the feature uses cgroup v2 memory controls and does not change Pod QoS classification in both versions.",
+   "quotes": [
+    {
+     "version": "1.36",
+     "file": "content/en/docs/reference/command-line-tools-reference/feature-gates/MemoryQoS.md",
+     "first": 1,
+     "last": 12,
+     "text": "---\ntitle: MemoryQoS\ncontent_type: feature_gate\n_build:\n  list: never\n  render: false\n\nstages:\n  - stage: alpha \n    defaultValue: false\n    fromVersion: \"1.22\"\n---",
+     "url": "https://github.com/kubernetes/website/blob/48085192be509fff40d1372c2e228e221af55448/content/en/docs/reference/command-line-tools-reference/feature-gates/MemoryQoS.md?plain=1#L1-L12",
+     "before": "",
+     "after": "\nEnable memory protection and usage throttle on pod / container using\ncgroup v2 memory controller. Sets `memory.high` for throttling on Burstable\npods, and optionally sets `memory.min` / `memory.low` for tiered memory\nprotection when `memoryReservationPolicy` is set to `TieredReservation`."
+    },
+    {
+     "version": "1.37",
+     "file": "content/en/docs/concepts/workloads/pods/pod-qos.md",
+     "first": 100,
+     "last": 106,
+     "text": "[Memory QoS](/docs/reference/command-line-tools-reference/feature-gates/#memoryqos) uses the memory controller of cgroup v2 to manage memory throttling\nand protection in Kubernetes. It uses the Pod's QoS class to decide which cgroup\nsettings to apply, but it does not change how Pods are classified.\n\nThe default `kubelet` configuration does not enable memory\nthrottling or memory protection. To enable either behavior, [configure](/docs/reference/config-api/kubelet-config.v1beta1/)\n`memoryThrottlingFactor` or `memoryReservationPolicy`, respectively.",
+     "url": "https://github.com/kubernetes/website/blob/d443828423edf828d2ce50f05c2d394357c99bf9/content/en/docs/concepts/workloads/pods/pod-qos.md?plain=1#L100-L106",
+     "before": "## Memory QoS with cgroup v2\n\n{{< feature-state feature_gate_name=\"MemoryQoS\" >}}\n\n",
+     "after": "\n\n### Memory throttling\n\nMemory throttling is controlled by the `kubelet` configuration field"
+    },
+    {
+     "version": "1.37",
+     "file": "content/en/docs/concepts/workloads/pods/pod-qos.md",
+     "first": 180,
+     "last": 181,
+     "text": "To disable Memory QoS, set the `MemoryQoS` feature gate to `false`, ensure that\n`memoryReservationPolicy` is unset or set to `None`, and restart the kubelet.",
+     "url": "https://github.com/kubernetes/website/blob/d443828423edf828d2ce50f05c2d394357c99bf9/content/en/docs/concepts/workloads/pods/pod-qos.md?plain=1#L180-L181",
+     "before": "{{< /caution >}}\n\n### Disabling or rolling back Memory QoS\n\n",
+     "after": "\nAt startup, the kubelet resets `memory.min` and `memory.low` on the kubepods\nroot cgroup, and `memory.low` on the Burstable QoS cgroup, to zero. Pod-level\nand container-level `memory.min` and `memory.low` values can remain, but they\nare ineffective because the corresponding ancestor protection is zero."
+    },
+    {
+     "version": "1.37",
+     "file": "content/en/docs/concepts/workloads/pods/pod-qos.md",
+     "first": 187,
+     "last": 189,
+     "text": "When Memory QoS is disabled, the kubelet sets `memory.high` to `max` whenever\nthe container runtime applies a resource configuration to a new, restarted, or\nin-place resized container.",
+     "url": "https://github.com/kubernetes/website/blob/d443828423edf828d2ce50f05c2d394357c99bf9/content/en/docs/concepts/workloads/pods/pod-qos.md?plain=1#L187-L189",
+     "before": "root cgroup, and `memory.low` on the Burstable QoS cgroup, to zero. Pod-level\nand container-level `memory.min` and `memory.low` values can remain, but they\nare ineffective because the corresponding ancestor protection is zero.\n\n",
+     "after": " An already running container that is not restarted\nor resized can retain its previous `memory.high` value until the next restart or\nin-place resize.\n\n### System requirements"
+    },
+    {
+     "version": "1.37",
+     "file": "content/en/docs/reference/command-line-tools-reference/feature-gates/MemoryQoS.md",
+     "first": 1,
+     "last": 16,
+     "text": "---\ntitle: MemoryQoS\ncontent_type: feature_gate\n_build:\n  list: never\n  render: false\n\nstages:\n  - stage: alpha\n    defaultValue: false\n    fromVersion: \"1.22\"\n    toVersion: \"1.36\"\n  - stage: beta\n    defaultValue: true\n    fromVersion: \"1.37\"\n---",
+     "url": "https://github.com/kubernetes/website/blob/d443828423edf828d2ce50f05c2d394357c99bf9/content/en/docs/reference/command-line-tools-reference/feature-gates/MemoryQoS.md?plain=1#L1-L16",
+     "before": "",
+     "after": "\nEnable memory protection and usage throttling for Pods and containers using\nthe cgroup v2 memory controller. When `memoryThrottlingFactor` is set, the\n`kubelet` sets `memory.high` for throttling on Burstable and BestEffort\ncontainers. The `kubelet` optionally sets `memory.min` and `memory.low` for"
+    },
+    {
+     "version": "1.37",
+     "file": "content/en/docs/reference/command-line-tools-reference/feature-gates/MemoryQoS.md",
+     "first": 18,
+     "last": 20,
+     "text": "When `memoryThrottlingFactor` is set, the\n`kubelet` sets `memory.high` for throttling on Burstable and BestEffort\ncontainers.",
+     "url": "https://github.com/kubernetes/website/blob/d443828423edf828d2ce50f05c2d394357c99bf9/content/en/docs/reference/command-line-tools-reference/feature-gates/MemoryQoS.md?plain=1#L18-L20",
+     "before": "    defaultValue: true\n    fromVersion: \"1.37\"\n---\nEnable memory protection and usage throttling for Pods and containers using\nthe cgroup v2 memory controller. ",
+     "after": " The `kubelet` optionally sets `memory.min` and `memory.low` for\ntiered memory protection when `memoryReservationPolicy` is set to\n`TieredReservation`. Feature requires both - feature gate enablement and\n`kubelet` configuration setting."
+    },
+    {
+     "version": "1.37",
+     "file": "content/en/docs/reference/command-line-tools-reference/feature-gates/MemoryQoS.md",
+     "first": 22,
+     "last": 23,
+     "text": "Feature requires both - feature gate enablement and\n`kubelet` configuration setting.",
+     "url": "https://github.com/kubernetes/website/blob/d443828423edf828d2ce50f05c2d394357c99bf9/content/en/docs/reference/command-line-tools-reference/feature-gates/MemoryQoS.md?plain=1#L22-L23",
+     "before": "the cgroup v2 memory controller. When `memoryThrottlingFactor` is set, the\n`kubelet` sets `memory.high` for throttling on Burstable and BestEffort\ncontainers. The `kubelet` optionally sets `memory.min` and `memory.low` for\ntiered memory protection when `memoryReservationPolicy` is set to\n`TieredReservation`. ",
+     "after": ""
+    }
+   ]
+  },
+  {
+   "id": "15",
+   "question": "turned on encryption at rest but the old secrets are probably still plain text in etcd. how do i fix those",
+   "answer": "Run a replace of all existing Secrets so they are rewritten and encrypted, e.g.:\n\n```shell\nkubectl get secrets --all-namespaces -o json | kubectl replace -f -\n```\nThis reads each Secret and writes it back, causing the API server to encrypt the data at rest. (No version was given, so this is for Kubernetes 1.38.)",
+   "quotes": [
+    {
+     "version": "1.38",
+     "file": "content/en/docs/tasks/administer-cluster/encrypt-data.md",
+     "first": 596,
+     "last": 597,
+     "text": "It's often not enough to make sure that new objects get encrypted: you also want that\nencryption to apply to the objects that are already stored.",
+     "url": "https://github.com/kubernetes/website/blob/71fe631b67cfac9e7ee9bf9ba779a79c585faa38/content/en/docs/tasks/administer-cluster/encrypt-data.md?plain=1#L596-L597",
+     "before": "   to learn how to completely decode the Secret.\n\n### Ensure all relevant data are encrypted {#ensure-all-secrets-are-encrypted}\n\n",
+     "after": "\n\nFor this example, you have configured your cluster so that Secrets are encrypted on write.\nPerforming a replace operation for each Secret will encrypt that content at rest,\nwhere the objects are unchanged."
+    },
+    {
+     "version": "1.38",
+     "file": "content/en/docs/tasks/administer-cluster/encrypt-data.md",
+     "first": 605,
+     "last": 611,
+     "text": "```shell\n# Run this as an administrator that can read and write all Secrets\nkubectl get secrets --all-namespaces -o json | kubectl replace -f -\n```\n\nThe command above reads all Secrets and then updates them with the same data, in order to\napply server side encryption.",
+     "url": "https://github.com/kubernetes/website/blob/71fe631b67cfac9e7ee9bf9ba779a79c585faa38/content/en/docs/tasks/administer-cluster/encrypt-data.md?plain=1#L605-L611",
+     "before": "where the objects are unchanged.\n\nYou can make this change across all Secrets in your cluster:\n\n",
+     "after": "\n\n{{< note >}}\nIf an error occurs due to a conflicting write, retry the command.\nIt is safe to run that command more than once."
+    }
+   ]
+  },
+  {
+   "id": "16",
+   "question": "what do i set to make istio enforce strict mTLS between all my services",
+   "answer": "The docs don’t specify what to set to make Istio enforce strict mTLS between all services. They only say that a service mesh can be used to encrypt cluster communications when appropriate, and that Istio is a service mesh. (No version was given, so this is for Kubernetes 1.38.)",
+   "quotes": [
+    {
+     "version": "1.38",
+     "file": "content/en/docs/concepts/security/security-checklist.md",
+     "first": 59,
+     "last": 59,
+     "text": "- [ ] If appropriate, a service mesh is used to encrypt all communications inside of the cluster.",
+     "url": "https://github.com/kubernetes/website/blob/71fe631b67cfac9e7ee9bf9ba779a79c585faa38/content/en/docs/concepts/security/security-checklist.md?plain=1#L59",
+     "before": "- [ ] Ingress and egress network policies are applied to all workloads in the\n  cluster.\n- [ ] Default network policies within each namespace, selecting all pods, denying\n  everything, are in place.\n",
+     "after": "\n- [ ] The Kubernetes API, kubelet API and etcd are not exposed publicly on Internet.\n- [ ] Access from the workloads to the cloud metadata API is filtered.\n- [ ] Use of LoadBalancer and ExternalIPs is restricted.\n"
+    },
+    {
+     "version": "1.38",
+     "file": "content/en/docs/concepts/security/security-checklist.md",
+     "first": 72,
+     "last": 74,
+     "text": "If the chosen plugin lacks this\nfeature, an alternative solution could be to use a service mesh to provide that\nfunctionality.",
+     "url": "https://github.com/kubernetes/website/blob/71fe631b67cfac9e7ee9bf9ba779a79c585faa38/content/en/docs/concepts/security/security-checklist.md?plain=1#L72-L74",
+     "before": "which provide a namespaced resource to define rules. Default network policies\nthat block all egress and ingress, in each namespace, selecting all pods, can be\nuseful to adopt an allow list approach to ensure that no workloads are missed.\n\nNot all CNI plugins provide encryption in transit. ",
+     "after": "\n\nThe etcd datastore of the control plane should have controls to limit access and\nnot be publicly exposed on the Internet. Furthermore, mutual TLS (mTLS) should\nbe used to communicate securely with it. The certificate authority for this"
+    },
+    {
+     "version": "1.38",
+     "file": "content/en/docs/reference/glossary/istio.md",
+     "first": 18,
+     "last": 18,
+     "text": "It is a layer of infrastructure between a service and the network, which when combined with service deployments, is commonly referred to as a service mesh.",
+     "url": "https://github.com/kubernetes/website/blob/71fe631b67cfac9e7ee9bf9ba779a79c585faa38/content/en/docs/reference/glossary/istio.md?plain=1#L18",
+     "before": " An open platform (not Kubernetes-specific) that provides a uniform way to integrate microservices, manage traffic flow, enforce policies, and aggregate telemetry data.\n\n<!--more--> \n\nAdding Istio does not require changing application code. ",
+     "after": " Istio's control plane abstracts away the underlying cluster management platform, which may be Kubernetes, Mesosphere, etc."
+    }
+   ]
+  },
+  {
+   "id": "17",
+   "question": "ResourceQuota or LimitRange, which one stops a single pod from hogging the whole namespace? whats the other one for",
+   "answer": "A LimitRange stops a single pod from hogging the whole namespace by enforcing minimum and maximum compute resource usage per pod or container. A ResourceQuota limits the total aggregate resource consumption of all pods in a namespace, but does not by itself restrict a single pod's usage. (No version was given, so this is for Kubernetes 1.38.)",
+   "quotes": [
+    {
+     "version": "1.38",
+     "file": "content/en/docs/concepts/policy/limit-range.md",
+     "first": 16,
+     "last": 19,
+     "text": "Using  Kubernetes [resource quotas](/docs/concepts/policy/resource-quotas/),\nadministrators (also termed _cluster operators_) can restrict consumption and creation\nof cluster resources (such as CPU time, memory, and persistent storage) within a specified\n{{< glossary_tooltip text=\"namespace\" term_id=\"namespace\" >}}.",
+     "url": "https://github.com/kubernetes/website/blob/71fe631b67cfac9e7ee9bf9ba779a79c585faa38/content/en/docs/concepts/policy/limit-range.md?plain=1#L16-L19",
+     "before": "<!-- overview -->\n\nBy default, containers run with unbounded\n[compute resources](/docs/concepts/configuration/manage-resources-containers/) on a Kubernetes cluster.\n",
+     "after": "\nWithin a namespace, a {{< glossary_tooltip text=\"Pod\" term_id=\"Pod\" >}} can consume as much CPU and memory as is allowed by the ResourceQuotas that apply to that namespace.\nAs a cluster operator, or as a namespace-level administrator, you might also be concerned\nabout making sure that a single object cannot monopolize all available resources within a namespace.\n"
+    },
+    {
+     "version": "1.38",
+     "file": "content/en/docs/concepts/policy/limit-range.md",
+     "first": 21,
+     "last": 25,
+     "text": "As a cluster operator, or as a namespace-level administrator, you might also be concerned\nabout making sure that a single object cannot monopolize all available resources within a namespace.\n\nA LimitRange is a policy to constrain the resource allocations (limits and requests) that you can specify for\neach applicable object kind (such as Pod or {{< glossary_tooltip text=\"PersistentVolumeClaim\" term_id=\"persistent-volume-claim\" >}}) in a namespace.",
+     "url": "https://github.com/kubernetes/website/blob/71fe631b67cfac9e7ee9bf9ba779a79c585faa38/content/en/docs/concepts/policy/limit-range.md?plain=1#L21-L25",
+     "before": "administrators (also termed _cluster operators_) can restrict consumption and creation\nof cluster resources (such as CPU time, memory, and persistent storage) within a specified\n{{< glossary_tooltip text=\"namespace\" term_id=\"namespace\" >}}.\nWithin a namespace, a {{< glossary_tooltip text=\"Pod\" term_id=\"Pod\" >}} can consume as much CPU and memory as is allowed by the ResourceQuotas that apply to that namespace.\n",
+     "after": "\n\n<!-- body -->\n\nA _LimitRange_ provides constraints that can:"
+    },
+    {
+     "version": "1.38",
+     "file": "content/en/docs/concepts/policy/limit-range.md",
+     "first": 31,
+     "last": 31,
+     "text": "- Enforce minimum and maximum compute resources usage per Pod or Container in a namespace.",
+     "url": "https://github.com/kubernetes/website/blob/71fe631b67cfac9e7ee9bf9ba779a79c585faa38/content/en/docs/concepts/policy/limit-range.md?plain=1#L31",
+     "before": "<!-- body -->\n\nA _LimitRange_ provides constraints that can:\n\n",
+     "after": "\n- Enforce minimum and maximum storage request per\n  {{< glossary_tooltip text=\"PersistentVolumeClaim\" term_id=\"persistent-volume-claim\" >}} in a namespace.\n- Enforce a ratio between request and limit for a resource in a namespace.\n- Set default request/limit for compute resources in a namespace and automatically"
+    },
+    {
+     "version": "1.38",
+     "file": "content/en/docs/concepts/policy/limit-range.md",
+     "first": 35,
+     "last": 36,
+     "text": "- Set default request/limit for compute resources in a namespace and automatically\n  inject them to Containers at runtime.",
+     "url": "https://github.com/kubernetes/website/blob/71fe631b67cfac9e7ee9bf9ba779a79c585faa38/content/en/docs/concepts/policy/limit-range.md?plain=1#L35-L36",
+     "before": "- Enforce minimum and maximum compute resources usage per Pod or Container in a namespace.\n- Enforce minimum and maximum storage request per\n  {{< glossary_tooltip text=\"PersistentVolumeClaim\" term_id=\"persistent-volume-claim\" >}} in a namespace.\n- Enforce a ratio between request and limit for a resource in a namespace.\n",
+     "after": "\n\nKubernetes constrains resource allocations to Pods in a particular namespace\nwhenever there is at least one LimitRange object in that namespace.\n"
+    },
+    {
+     "version": "1.38",
+     "file": "content/en/docs/concepts/policy/resource-quotas.md",
+     "first": 69,
+     "last": 74,
+     "text": "- For `cpu` and `memory` resources, ResourceQuotas enforce that **every**\n  (new) pod in that namespace sets a limit for that resource.\n  If you enforce a resource quota in a namespace for either `cpu` or `memory`,\n  you and other clients, **must** specify either `requests` or `limits` for that resource,\n  for every new Pod you submit. If you don't, the control plane may reject admission\n  for that Pod.",
+     "url": "https://github.com/kubernetes/website/blob/71fe631b67cfac9e7ee9bf9ba779a79c585faa38/content/en/docs/concepts/policy/resource-quotas.md?plain=1#L69-L74",
+     "before": "resources than are available, the creation of the Deployment (or other workload management object) **succeeds**, but\nthe Deployment may not be able to get all of the Pods it manages to exist. In that case you can check the status of\nthe Deployment, for example with `kubectl describe`, to see what has happened.\n\n",
+     "after": "\n- For other resources: ResourceQuota works and will ignore pods in the namespace without\n  setting a limit or request for that resource. It means that you can create a new pod\n  without limit/request for ephemeral storage if the resource quota limits the ephemeral\n  storage of this namespace."
+    },
+    {
+     "version": "1.38",
+     "file": "content/en/docs/tasks/administer-cluster/manage-resources/quota-memory-cpu-namespace.md",
+     "first": 147,
+     "last": 148,
+     "text": "As you have seen in this exercise, you can use a ResourceQuota to restrict\nthe memory request total for all Pods running in a namespace.",
+     "url": "https://github.com/kubernetes/website/blob/71fe631b67cfac9e7ee9bf9ba779a79c585faa38/content/en/docs/tasks/administer-cluster/manage-resources/quota-memory-cpu-namespace.md?plain=1#L147-L148",
+     "before": "```\n\n## Discussion\n\n",
+     "after": "\nYou can also restrict the totals for memory limit, cpu request, and cpu limit.\n\nInstead of managing total resource use within a namespace, you might want to restrict\nindividual Pods, or the containers in those Pods. To achieve that kind of limiting, use a"
+    }
+   ]
+  },
+  {
+   "id": "18",
+   "question": "how long does k8s give my app to shut down before its force killed, and what do i change to give it longer",
+   "answer": "By default, Kubernetes allows 30 seconds for a graceful Pod deletion before forceful shutdown. To give it longer, set the Pod’s `spec.terminationGracePeriodSeconds` to a larger number of seconds. You can also override the grace period for a deletion with `kubectl delete --grace-period=<seconds>`. (No version was given, so this is for Kubernetes 1.38.)",
+   "quotes": [
+    {
+     "version": "1.38",
+     "file": "content/en/docs/concepts/workloads/pods/pod-termination.md",
+     "first": 144,
+     "last": 146,
+     "text": "By default, all deletes are graceful within 30 seconds. The `kubectl delete` command supports\nthe `--grace-period=<seconds>` option which allows you to override the default and specify your\nown value.",
+     "url": "https://github.com/kubernetes/website/blob/71fe631b67cfac9e7ee9bf9ba779a79c585faa38/content/en/docs/concepts/workloads/pods/pod-termination.md?plain=1#L144-L146",
+     "before": "{{< caution >}}\nForced deletions can be potentially disruptive for some workloads and their Pods.\n{{< /caution >}}\n\n",
+     "after": "\n\nSetting the grace period to `0` forcibly and immediately deletes the Pod from the API\nserver. If the Pod was still running on a node, that forcible deletion triggers the kubelet to\nbegin immediate cleanup."
+    },
+    {
+     "version": "1.38",
+     "file": "content/en/docs/reference/kubernetes-api/core/pod-v1.md",
+     "first": 2538,
+     "last": 2541,
+     "text": "<tr>\n      <td><code>terminationGracePeriodSeconds</code><br/><em>integer</em></td>\n      <td>terminationGracePeriodSeconds is the optional duration in seconds the pod needs to terminate gracefully upon probe failure. The grace period is the duration in seconds after the processes running in the pod are sent a termination signal and the time when the processes are forcibly halted with a kill signal. Set this value longer than the expected cleanup time for your process. If this value is nil, the pod's terminationGracePeriodSeconds will be used. Otherwise, this value overrides the value provided by the pod spec. Value must be non-negative integer. The value zero indicates stop immediately via the kill signal (no opportunity to shut down). This is a beta field and requires enabling ProbeTerminationGracePeriod feature gate. Minimum value is 1. spec.terminationGracePeriodSeconds is used if unset.</td>\n    </tr>",
+     "url": "https://github.com/kubernetes/website/blob/71fe631b67cfac9e7ee9bf9ba779a79c585faa38/content/en/docs/reference/kubernetes-api/core/pod-v1.md?plain=1#L2538-L2541",
+     "before": "    <tr>\n      <td><code>tcpSocket</code><br/><em><a href=\"{{< ref \"#TCPSocketAction\" >}}\">TCPSocketAction</a></em></td>\n      <td>tcpSocket specifies a connection to a TCP port.</td>\n    </tr>\n    ",
+     "after": "\n    <tr>\n      <td><code>timeoutSeconds</code><br/><em>integer</em></td>\n      <td>timeoutSeconds is the number of seconds after which the probe times out. Defaults to 1 second. Minimum value is 1. More info: https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle#container-probes</td>\n    </tr>"
+    }
+   ]
+  },
+  {
+   "id": "19",
+   "question": "can finished jobs delete themselves after an hour",
+   "answer": "Yes. Set the Job’s `.spec.ttlSecondsAfterFinished` to `3600`; it becomes eligible for automatic deletion 3,600 seconds (one hour) after it finishes. The TTL controller also deletes the Job’s dependent objects, while honoring lifecycle guarantees such as finalizers. (No version was given, so this is for Kubernetes 1.38.)",
+   "quotes": [
+    {
+     "version": "1.38",
+     "file": "content/en/docs/concepts/workloads/controllers/job.md",
+     "first": 1023,
+     "last": 1026,
+     "text": "When the TTL controller cleans up the Job, it will delete the Job cascadingly,\ni.e. delete its dependent objects, such as Pods, together with the Job. Note\nthat when the Job is deleted, its lifecycle guarantees, such as finalizers, will\nbe honored.",
+     "url": "https://github.com/kubernetes/website/blob/71fe631b67cfac9e7ee9bf9ba779a79c585faa38/content/en/docs/concepts/workloads/controllers/job.md?plain=1#L1023-L1026",
+     "before": "[TTL controller](/docs/concepts/workloads/controllers/ttlafterfinished/) for\nfinished resources, by specifying the `.spec.ttlSecondsAfterFinished` field of\nthe Job.\n\n",
+     "after": "\n\nFor example:\n\n```yaml"
+    },
+    {
+     "version": "1.38",
+     "file": "content/en/docs/concepts/workloads/controllers/ttlafterfinished.md",
+     "first": 26,
+     "last": 29,
+     "text": "You can use this mechanism to clean\nup finished Jobs (either `Complete` or `Failed`) automatically by specifying the\n`.spec.ttlSecondsAfterFinished` field of a Job, as in this\n[example](/docs/concepts/workloads/controllers/job/#clean-up-finished-jobs-automatically).",
+     "url": "https://github.com/kubernetes/website/blob/71fe631b67cfac9e7ee9bf9ba779a79c585faa38/content/en/docs/concepts/workloads/controllers/ttlafterfinished.md?plain=1#L26-L29",
+     "before": "<!-- body -->\n\n## Cleanup for finished Jobs\n\nThe TTL-after-finished controller is only supported for Jobs. ",
+     "after": "\n\nThe TTL-after-finished controller assumes that a Job is eligible to be cleaned up\nTTL seconds after the Job has finished. The timer starts once the\nstatus condition of the Job changes to show that the Job is either `Complete` or `Failed`; once the TTL has"
+    },
+    {
+     "version": "1.38",
+     "file": "content/en/docs/concepts/workloads/controllers/ttlafterfinished.md",
+     "first": 32,
+     "last": 35,
+     "text": "The timer starts once the\nstatus condition of the Job changes to show that the Job is either `Complete` or `Failed`; once the TTL has\nexpired, that Job becomes eligible for\n[cascading](/docs/concepts/architecture/garbage-collection/#cascading-deletion) removal.",
+     "url": "https://github.com/kubernetes/website/blob/71fe631b67cfac9e7ee9bf9ba779a79c585faa38/content/en/docs/concepts/workloads/controllers/ttlafterfinished.md?plain=1#L32-L35",
+     "before": "`.spec.ttlSecondsAfterFinished` field of a Job, as in this\n[example](/docs/concepts/workloads/controllers/job/#clean-up-finished-jobs-automatically).\n\nThe TTL-after-finished controller assumes that a Job is eligible to be cleaned up\nTTL seconds after the Job has finished. ",
+     "after": " When the\nTTL-after-finished controller cleans up a job, it will delete it cascadingly, that is to say it will delete\nits dependent objects together with it.\n\nKubernetes honors object lifecycle guarantees on the Job, such as waiting for"
+    }
+   ]
+  },
+  {
+   "id": "20",
+   "question": "on 1.36 one gpu (we use DRA) is flaky and i want to taint just that device myself. does that work out of the box",
+   "answer": "Yes, Kubernetes 1.36 documents admin-created `DeviceTaintRule` objects for tainting devices, and selectors can target a specific device by its pool and device name. It is not enabled “out of the box”: `DRADeviceTaintRules` is off by default, and using it requires the `resource.k8s.io/v1beta2` API and the `DRADeviceTaints` feature gate as well. The docs also note that a driver may use stable device names that do not identify a particular physical device; a CEL selector matching a vendor-specific unique ID can target a specific hardware instance if the driver provides one. I could not find a complete enablement command or configuration procedure in the docs provided.",
+   "quotes": [
+    {
+     "version": "1.36",
+     "file": "content/en/docs/concepts/scheduling-eviction/dynamic-resource-allocation.md",
+     "first": 945,
+     "last": 948,
+     "text": "To use DeviceTaintRules, the `resource.k8s.io/v1beta2` API version must be\nenabled together with the [`DRADeviceTaintRules` feature gate](/docs/reference/command-line-tools-reference/feature-gates/#DRADeviceTaintRules).\nIn contrast to `DRADeviceTaints`, `DRADeviceTaintRules` is off by default because of this dependency\non the beta API group, which has to be off by default.",
+     "url": "https://github.com/kubernetes/website/blob/48085192be509fff40d1372c2e228e221af55448/content/en/docs/concepts/scheduling-eviction/dynamic-resource-allocation.md?plain=1#L945-L948",
+     "before": "\nDevice taints and tolerations is a *beta feature* and enabled when the\n[`DRADeviceTaints` feature gate](/docs/reference/command-line-tools-reference/feature-gates/#DRADeviceTaints)\nis kept enabled in the kube-apiserver, kube-controller-manager and kube-scheduler.\n",
+     "after": "\n\nYou can add taints to devices in the following ways, by using the DeviceTaintRule API kind.\n\n#### Taints set by the driver"
+    },
+    {
+     "version": "1.36",
+     "file": "content/en/docs/concepts/scheduling-eviction/dynamic-resource-allocation.md",
+     "first": 968,
+     "last": 968,
+     "text": "Devices can be selected by giving the name of a DeviceClass, driver, pool, and/or device.",
+     "url": "https://github.com/kubernetes/website/blob/48085192be509fff40d1372c2e228e221af55448/content/en/docs/concepts/scheduling-eviction/dynamic-resource-allocation.md?plain=1#L968",
+     "before": "Each DeviceTaintRule adds one taint to devices which match the device selector.\nWithout such a selector, no devices are tainted.\nThis makes it harder to accidentally evict all pods using ResourceClaims when leaving out the selector by mistake.\n\n",
+     "after": "\nThe DeviceClass selects all devices that are selected by the selectors in that DeviceClass.\nWith just the driver name, an admin can taint all devices managed by that driver,\nfor example while doing some kind of maintenance of that driver across the entire cluster.\nAdding a pool name can limit the taint to a single node, if the driver manages node-local devices."
+    },
+    {
+     "version": "1.36",
+     "file": "content/en/docs/concepts/scheduling-eviction/dynamic-resource-allocation.md",
+     "first": 974,
+     "last": 975,
+     "text": "Finally, adding the device name can select one specific device.\nThe device name and pool name can also be used alone, if desired.",
+     "url": "https://github.com/kubernetes/website/blob/48085192be509fff40d1372c2e228e221af55448/content/en/docs/concepts/scheduling-eviction/dynamic-resource-allocation.md?plain=1#L974-L975",
+     "before": "With just the driver name, an admin can taint all devices managed by that driver,\nfor example while doing some kind of maintenance of that driver across the entire cluster.\nAdding a pool name can limit the taint to a single node, if the driver manages node-local devices.\n\n",
+     "after": "\nFor example, drivers for node-local devices are encouraged to use the node name as their pool name.\nThen tainting with that pool name automatically taints all devices on a node.\n\nDrivers might use stable names like \"gpu-0\" that hide which specific device is currently assigned to that name."
+    },
+    {
+     "version": "1.36",
+     "file": "content/en/docs/concepts/scheduling-eviction/dynamic-resource-allocation.md",
+     "first": 979,
+     "last": 981,
+     "text": "Drivers might use stable names like \"gpu-0\" that hide which specific device is currently assigned to that name.\nTo support tainting a specific hardware instance, CEL selectors can be used in a DeviceTaintRule\nto match a vendor-specific unique ID attribute, if the driver supports one for its hardware.",
+     "url": "https://github.com/kubernetes/website/blob/48085192be509fff40d1372c2e228e221af55448/content/en/docs/concepts/scheduling-eviction/dynamic-resource-allocation.md?plain=1#L979-L981",
+     "before": "The device name and pool name can also be used alone, if desired.\nFor example, drivers for node-local devices are encouraged to use the node name as their pool name.\nThen tainting with that pool name automatically taints all devices on a node.\n\n",
+     "after": "\n\nThe taint applies as long as the DeviceTaintRule exists.\nIt can be modified and and removed at any time.\nHere is one example of a DeviceTaintRule for a fictional DRA driver:"
+    },
+    {
+     "version": "1.36",
+     "file": "content/en/docs/reference/command-line-tools-reference/feature-gates/DRADeviceTaintRules.md",
+     "first": 1,
+     "last": 16,
+     "text": "---\ntitle: DRADeviceTaintRules\ncontent_type: feature_gate\n_build:\n  list: never\n  render: false\n\nstages:\n  - stage: alpha\n    defaultValue: false\n    fromVersion: \"1.35\"\n    toVersion: \"1.35\"\n  - stage: beta\n    defaultValue: false\n    fromVersion: \"1.36\"\n---",
+     "url": "https://github.com/kubernetes/website/blob/48085192be509fff40d1372c2e228e221af55448/content/en/docs/reference/command-line-tools-reference/feature-gates/DRADeviceTaintRules.md?plain=1#L1-L16",
+     "before": "",
+     "after": "\nEnables support for\n[tainting devices through DeviceTaintRule objects](/docs/concepts/scheduling-eviction/dynamic-resource-allocation/#device-taints-and-tolerations)\nwhen using dynamic resource allocation to manage devices.\n"
+    },
+    {
+     "version": "1.36",
+     "file": "content/en/docs/reference/command-line-tools-reference/feature-gates/DRADeviceTaintRules.md",
+     "first": 21,
+     "last": 21,
+     "text": "This feature gate has no effect unless you also enable the `DRADeviceTaints` feature gate.",
+     "url": "https://github.com/kubernetes/website/blob/48085192be509fff40d1372c2e228e221af55448/content/en/docs/reference/command-line-tools-reference/feature-gates/DRADeviceTaintRules.md?plain=1#L21",
+     "before": "Enables support for\n[tainting devices through DeviceTaintRule objects](/docs/concepts/scheduling-eviction/dynamic-resource-allocation/#device-taints-and-tolerations)\nwhen using dynamic resource allocation to manage devices.\n\n",
+     "after": ""
+    }
+   ]
+  }
+ ]
+}

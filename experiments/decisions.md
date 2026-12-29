@@ -553,3 +553,12 @@ a statement has no quote and would always be dropped. Code adds it with fixed wo
 10 that it did not, in random order. No question from the first sheet is used. The author marks only whether the core claims
 are proven. With at least 16 of 20 in agreement the new scores are used. Otherwise the judge is not fixed again: support is
 reported as not reliable, and Final is chosen by correctness and exact quotes.
+
+**P2-8: failed (2026-12-30).** 48 correct, and 56 were needed. 18 partly correct, 4 wrong, 2 wrong refusals. $0.002139 per
+question ($0.002216 without Groq's caching discount), p50 1,308 ms, p95 2,228 ms, so it also misses both targets. Strict
+support is 41, against 36 for P2-3, which differs only in the answer format. It wrote 58% more output tokens than P2-3. By the
+rule above, model experiments are over and there is no second run.
+
+**Second blind sheet:** `experiments/grading/round2`, seed 20261230. It shows the rule and asks one question, and it does not
+show the must-have points, because the judge does not see them for this mark either. SHA-256 of its key, recorded before any
+grading: `8e7070e1b345d440da8a2dce067c5f222a5a1139366a0f931e93baf70e7aa235`.
