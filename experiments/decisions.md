@@ -457,3 +457,23 @@ questions a month:
 - **gpt-oss-20b:** about 38% on DeepInfra, with token counts from our own runs. Its quality was also far below the line: 45
   correct and 35 supported in P2-5, where 56 and 48 are needed. That run used 4 chunks. With 16 it is not measured.
 - Renting a 24 GB GPU does not change this. At that volume none meets the target, whatever model it runs (table above).
+
+### Rule for "quotes prove it", and how the hand grades were made (2026-12-30, committed before the key was opened)
+
+**The author's rule.** A statement that the docs do not cover something cannot be quoted, so it is not judged. Every other
+claim must be backed by the quotes. If an answer makes no other claim, nothing is left to back, so it counts as yes.
+
+**Did the judge use it?** Its prompt (j1) has said so from the start: "Skip remarks about which version the answer is for, or
+about what was not found in the docs." Whether it followed that is checked like this, before the key is opened:
+- Read the judge's reason for every answer in the runs we compare whose support is not "yes" and which says that the docs do
+  not cover something. The runs are both Part 1 runs and P2-1 to P2-7.
+- If in any of them that statement is a reason for the lower grade, the support call is repeated for every answer with such a
+  statement, in all of these runs, whatever its first grade was. The only change to the prompt is a plainer form of this rule.
+- Answers with such a statement are found by one text pattern, the same for every run.
+
+**How independent the hand grades are.** The author graded the 20 answers by hand, but had seen an AI review of the same
+answers before finishing. So this check is not fully independent. The grades were locked and committed (`de0badf`) before the
+key was opened.
+
+**Found while grading.** The end-of-life date of 1.36 exists in `data/releases/schedule.yaml` of the website repository, which
+we do not index. Question d66 is labelled as having no answer in the docs. It stays as it is for the runs already done.
