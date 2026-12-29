@@ -168,3 +168,24 @@ search, prompt or model, and no fixes for single questions.
 
 - **P1-B is kept.** Fully supported answers: 55, against 48 and 45 in the baseline runs (average 46.5, so +8.5). Correct
   answers: 53, against 53 and 55 (average 54, so -1). P1-C therefore uses prompt v5 and must reach 57 correct answers.
+
+- **P1-A, noise:** between the two identical Luna runs, 9 of 70 correctness grades changed and 19 of 66 support grades
+  changed (21 questions in total). The totals moved less: 53 and 55 correct, 48 and 45 supported. Only 4 of 70 answers
+  were identical, so most of this is the model wording things differently. The judge's own noise is not measured apart.
+- **P1-C is kept under its rule:** 58 correct against 53, so +5 where +4 was needed. It is one run, and it passed by 1.
+
+| Run | Correct / partly / wrong | Fully supported | Cost per question | p50 | p95 |
+|---|---|---|---|---|---|
+| Luna, prompt v4, 8 chunks, first run | 53 / 13 / 4 | 48 of 66 | $0.000341 | 1,871 ms | 3,451 ms |
+| P1-A: the same again | 55 / 10 / 5 | 45 of 66 | $0.000345 | 1,863 ms | 3,698 ms |
+| P1-B: prompt v5 | 53 / 14 / 3 | 55 of 67 | $0.000344 | 1,986 ms | 3,511 ms |
+| P1-C: prompt v5, 16 chunks | 58 / 11 / 1 | 50 of 66 | $0.000570 | 2,040 ms | 3,601 ms |
+
+- What P1-C costs us: fully supported answers fell from 55 to 50, and the cost per question rose by 66%. The rule for P1-C
+  looked only at correct answers, so this did not count against it.
+- Part of the gain has a clear cause. Received recall rose from 83.9% to 89.3%. Of the 8 answers that became correct, 3
+  (d30, d39, d69) got evidence that 8 chunks had missed. The other 5 got no new gold evidence, and 3 answers became
+  worse, so part of the gain may be noise.
+- P1-C also raises "one fifth of the Part 1 cost" from about $0.000069 to $0.000114 per question. It was chosen for
+  quality, but it does make that target easier, and the write-up must say so.
+- **The rules pick P1-C** (`configs/p1c.toml`). Part 1 is not frozen. The author decides.
