@@ -314,3 +314,6 @@ How agreement is counted:
 - Grade: the same one of correct, partly or wrong.
 - Quotes prove it: yes matches the judge's "yes". No matches the judge's "partly" or "no".
 - If either one agrees on fewer than 16 of 20, stop and fix the judge, then apply the fix to every run we compare.
+
+The sheet is `experiments/grading/round1`. SHA-256 of its key, recorded before any grading:
+`55d367e68ffa9e9e0b734cdc9fa0c778fe11c422a9dc33958401fb566d6081c2`.
