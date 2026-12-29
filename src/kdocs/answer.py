@@ -38,6 +38,12 @@ Rules:
 - Answer directly and plainly in a few sentences. Include commands or YAML only when they help.
 - The user does not see the excerpts. In the answer, say "the docs" instead of "the excerpts", and never write IDs.""",
 }
+# v5 adds one rule to v4, after the rule about evidence_ids
+_BEFORE = "- If the excerpts answer none of the question"
+PROMPTS["v5"] = PROMPTS["v4"].replace(_BEFORE, """- Before you reply, check every command, field name, default value and version claim in the answer. Each must be
+  shown in an excerpt whose ID is in evidence_ids. If one is not, add the ID of the excerpt that shows it, or leave
+  it out of the answer.
+""" + _BEFORE)
 
 
 class Output(BaseModel):
