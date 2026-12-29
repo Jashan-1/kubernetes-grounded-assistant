@@ -248,3 +248,14 @@ Details the author did not spell out, settled here before the runs:
 - **One change to shared code before P2-1:** the Groq smoke test showed evidence IDs left in answers in forms the cleanup
   missed, such as `(E1, E53)`. Eight answers in the two Part 1 runs had them too. The cleanup now removes these forms for
   every system. It only touches ID labels in the answer text. Part 1 as tagged does not have it.
+
+## Part 2 results (2026-12-29)
+
+Quality lines against Part 1: 56 correct, 48 supported. Targets: $0.0001137 per question, p95 1,901 ms.
+
+- **P2-1, gpt-oss-120b at medium effort: dropped.** 51 correct, 37 supported, 1 wrong refusal, $0.001944 (3.4 times
+  Part 1), p95 2,021 ms. As committed, the next settings are still tested on it, now against 48 correct and 34 supported.
+- **P2-2, low effort: dropped.** 45 correct, 22 supported, 3 wrong refusals, $0.001770, p95 1,460 ms. Six first or second
+  tries failed on 5 questions, 4 of them with a Groq error 400 for unreadable output. The effort stays at medium. Another
+  session used the computer during its first minute, so its times are not reliable. It was not repeated, because it had
+  already failed on quality.

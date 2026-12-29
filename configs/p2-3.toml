@@ -1,0 +1,10 @@
+# P2-3: P2-1 with the prompt for shorter answers.
+model = "openai/gpt-oss-120b"
+reasoning_effort = "medium"
+prompt = "v6"
+search = "hybrid"       # bm25, hybrid or hybrid+rerank
+chunks = 16             # for a question about one version
+chunks_multi = 8        # per version, for a question about several
+max_output_tokens = 2000  # includes reasoning
+attempt_timeout_s = 20
+total_timeout_s = 40
