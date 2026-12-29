@@ -655,7 +655,8 @@ and P2-14 and P2-15 do not run. What is left before choosing Final is the second
 ### Second hand check, and the final table (2026-12-30)
 
 **Agreement: 12 of 20. The rule needs 16, so it fails.** The grades were locked and committed (`0e1bf95`) before the key was
-opened, and the key matches the SHA-256 recorded above. How independent these grades are is still to be confirmed by the author.
+opened, and the key matches the SHA-256 recorded above. **These grades were AI-assisted and are not independent:** the author
+chose the marks, but used Google for part of the grading, and the notes on 03, 05, 06 and 10 came with help from an AI answer there.
 
 | | Judge: core supported | Judge: not supported |
 |---|---|---|
@@ -711,3 +712,8 @@ Part 1 uses changes:
 
 If F2 fails, Final is F1. If F1 fails, F2 is tested on the old prompt. Runs are graded for correctness only, because the support
 judge is not reliable. No question is used to adjust the prompt after its run.
+
+**The author's decisions (2026-12-30).** Final is based on Part 1's setup. F1 and F2 are added only if each passes its rule above.
+There are no more model tests. After F2 the prompt, index, settings and code are frozen, committed and tagged `final`. Only then is
+the hidden file copied in, and its SHA-256 is checked before it is opened. Nothing in Final changes after that, whatever
+the hidden results are. The author says that no hidden question asks for a release or end-of-life date.
