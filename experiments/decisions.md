@@ -189,3 +189,12 @@ search, prompt or model, and no fixes for single questions.
 - P1-C also raises "one fifth of the Part 1 cost" from about $0.000069 to $0.000114 per question. It was chosen for
   quality, but it does make that target easier, and the write-up must say so.
 - **The rules pick P1-C** (`configs/p1c.toml`). Part 1 is not frozen. The author decides.
+
+## Part 1 is frozen: P1-C (2026-12-29, git tag `part1`)
+
+`configs/part1.toml`: gpt-6-luna, prompt v5, hybrid search, 16 chunks (8 per version for several versions).
+
+- **It passed by one answer.** It needed 57 correct and got 58, in one run.
+- **Support fell from 55 to 50** compared with P1-B.
+- **It raised the Part 2 cost target,** from about $0.000069 to $0.000114 per question, which makes that target easier to
+  reach. It was chosen for quality, under a rule committed before the run.

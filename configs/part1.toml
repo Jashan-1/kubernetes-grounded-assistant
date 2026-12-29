@@ -1,0 +1,10 @@
+# Part 1, frozen on 2026-12-29 (git tag part1). The same settings as p1c.toml. Do not edit.
+model = "gpt-6-luna"
+reasoning_effort = "low"
+prompt = "v5"
+search = "hybrid"       # bm25, hybrid or hybrid+rerank
+chunks = 16             # for a question about one version
+chunks_multi = 8        # per version, for a question about several
+max_output_tokens = 2000  # includes reasoning
+attempt_timeout_s = 20
+total_timeout_s = 40

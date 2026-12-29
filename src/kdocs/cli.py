@@ -10,7 +10,7 @@ from kdocs.retrieve import connect
 
 def main():
     parser = argparse.ArgumentParser(prog="ask")
-    parser.add_argument("--config", default="draft", help="a file in configs/, without .toml")
+    parser.add_argument("--config", default="part1", help="a file in configs/, without .toml")
     parser.add_argument("question")
     args = parser.parse_args()
     code = 0

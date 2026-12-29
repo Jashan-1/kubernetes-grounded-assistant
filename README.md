@@ -3,8 +3,8 @@
 Answers Kubernetes questions from the official docs for versions 1.35 to 1.38. Every answer comes with exact
 quotes, copied from the docs by code. The model never writes a quote.
 
-**Status: work in progress.** The assistant works end to end. Its answer quality has not been measured yet, and
-the model in use is a placeholder. See [Status](#status).
+**Status: work in progress.** Part 1 is frozen (git tag `part1`): `gpt-6-luna`, hybrid search and 16 chunks. The
+cheaper and faster Part 2 is being tested. See [Status](#status).
 
 ## Run it
 
@@ -63,8 +63,8 @@ To check one, look for its text in `git show <commit>:<file>`, with the commit f
 | Asks only about an uncovered version, such as 1.34 | Says it is not covered, without calling a model |
 | Mentions an uncovered version only as background | Answered for the version being asked about |
 | Is not answered by the docs | Says so, with empty `quotes`, because a quote that supports nothing would mislead |
-| The docs cover only part of the question | The model is told to answer that part and say what is missing (not measured yet) |
-| Asks broadly what changed | The model is told to say the list is not complete (not measured yet) |
+| The docs cover only part of the question | The model is told to answer that part and say what is missing (not measured separately) |
+| Asks broadly what changed | The model is told to say the list is not complete (not measured separately) |
 | The model cannot be reached | One retry, then an error in `answer`, empty `quotes` and exit code 1 |
 
 ## How it works
@@ -102,12 +102,12 @@ Rules that were fixed before the results they apply to are in
 | Development questions | 70 written, with 164 gold texts checked against git |
 | Hidden questions | 30 written and kept outside this repository. Their SHA-256 is in `decisions.md` |
 | Search | BM25 and dense search, fused. Recall@8 is 79.9% and Recall@10 is 81.5% on 64 development questions. Two rerankers were tried and were too slow |
-| Answer quality | Not measured |
+| Answer quality | Part 1 got 58 of 70 development questions correct in one run, graded by a model (gpt-6.1-terra). Not yet compared with hand grades, and the hidden questions have not been run |
 | Cheaper and faster version, with an open-weights model | Not started |
 
-The four runs so far are ungraded smoke tests of 4 or 9 questions. They are in
-[experiments/experiment_log.csv](experiments/experiment_log.csv), and every answer is in `experiments/runs/`.
-Model spend up to 2026-12-29 is $0.01.
+Every run, failed ones included, is in [experiments/experiment_log.csv](experiments/experiment_log.csv). Every answer
+is in `experiments/runs/`, every grade in `experiments/judged/`, and the rules and decisions in
+[experiments/decisions.md](experiments/decisions.md). Model spend is in `experiments/spend.csv`.
 
 Known limits:
 
