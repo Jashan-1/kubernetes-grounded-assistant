@@ -526,6 +526,7 @@ def build():
             db.execute("INSERT INTO occurrences VALUES (?,?,?,?,?,?)", (ids[key], version, path, sha, start, end))
             total[version] += 1
     db.execute("CREATE INDEX occ ON occurrences(version, chunk_id)")
+    db.execute("CREATE INDEX ctx ON chunks(context)")
     db.commit()
     db.execute("VACUUM")
     db.close()

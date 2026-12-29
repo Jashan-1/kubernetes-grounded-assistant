@@ -7,7 +7,7 @@ import zlib
 import pytest
 
 from kdocs.ingest import MANIFEST, VERSIONS, read_blobs, sentences, units
-from kdocs.retrieve import bm25, connect, search
+from kdocs.retrieve import bm25, connect, same_section, search
 
 
 @pytest.fixture(scope="module")
@@ -95,6 +95,14 @@ def test_results_belong_to_the_version(db):
         assert len(ids) == 50
         for cid in ids:
             assert db.execute("SELECT 1 FROM occurrences WHERE chunk_id = ? AND version = ?", (cid, version)).fetchone()
+
+
+def test_same_section_is_found_after_a_page_moved(db):
+    cid, old = db.execute("SELECT o.chunk_id, o.file FROM occurrences o JOIN chunks c ON c.id = o.chunk_id WHERE "
+                          "o.version = '1.35' AND o.file LIKE '%/pod-v1.md' AND c.context = 'Pod > Pod'").fetchone()
+    twin = same_section(db, cid, "1.35", "1.38")
+    new = db.execute("SELECT file FROM occurrences WHERE version = '1.38' AND chunk_id = ?", (twin,)).fetchone()[0]
+    assert (old.split("/")[-2], new.split("/")[-2]) == ("workload-resources", "core")
 
 
 def test_feature_gate_stage_is_found(db):

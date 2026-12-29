@@ -1,0 +1,4 @@
+{"id": "c1", "question": "What changed for Pods between 1.35 and 1.38?"}
+{"id": "c2", "question": "Compare 1.35 and 1.38: is InPlacePodLevelResourcesVerticalScaling on by default?"}
+{"id": "c3", "question": "did the kubelet --anonymous-auth default change from 1.35 to 1.38"}
+{"id": "c4", "question": "how do readiness probes differ in 1.36 vs 1.37"}

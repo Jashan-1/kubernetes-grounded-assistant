@@ -10,7 +10,7 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 
 from kdocs import models
 from kdocs.ingest import DOCS, ROOT
-from kdocs.retrieve import citable, load, search
+from kdocs.retrieve import citable, load, search_all
 from kdocs.versions import COVERED, resolve
 
 KEY = re.compile(r"\bg?sk[-_]\S+")  # providers may echo part of a key in an error, and errors are logged
@@ -115,7 +115,7 @@ def ask_model(question, versions, evidence, ids, config, trace, purpose):
         {"role": "user", "content": f"Documentation excerpts:\n{evidence}\n\n"
                                     f"Question (about Kubernetes {', '.join(versions)}): {question}"},
     ]
-    problem = None
+    problem, fallback = None, None
     for _ in range(2):
         left = deadline - time.monotonic()
         if left < 1:
@@ -137,10 +137,22 @@ def ask_model(question, versions, evidence, ids, config, trace, purpose):
         else:
             out.evidence_ids = list(dict.fromkeys(i.strip("[] ") for i in out.evidence_ids))
             unknown = [i for i in out.evidence_ids if i not in ids]
-            if not out.supported or (out.answer.strip() and out.evidence_ids and not unknown):
+            if not out.supported:
                 return out
-            problem = f"unknown evidence IDs {unknown}" if unknown else "an answer without evidence"
+            if unknown or not out.evidence_ids or not out.answer.strip():
+                problem = f"unknown evidence IDs {unknown}" if unknown else "an answer without evidence"
+            else:
+                cited = {v for i in out.evidence_ids for v in ids[i][0].places}
+                missing = [v for v in versions if v not in cited and any(v in c.places for c, _ in ids.values())]
+                if not missing:
+                    return out
+                fallback = out  # its quotes are real, so it beats declining if the retry is no better
+                problem = f"no evidence cited from Kubernetes {', '.join(missing)}"
         trace["failures"].append(problem)
+        messages = messages[:2] + [{"role": "assistant", "content": reply.text},
+                                   {"role": "user", "content": f"Rejected: {problem}. Reply again in full."}]
+    if fallback:
+        return fallback
     if isinstance(problem, ProviderError):
         raise problem
     if problem is None:
@@ -174,7 +186,7 @@ def answer(db, question, config, purpose="ask"):
                     f"{COVERED}.", [], "version_not_covered")
 
     k = config["chunks"] if len(resolved.versions) == 1 else config["chunks_multi"]
-    trace["chunks"] = {v: search(db, question, v, k) for v in resolved.versions}
+    trace["chunks"] = search_all(db, question, resolved.versions, k)
     evidence, ids = show(load(db, trace["chunks"]))
     trace["retrieval_ms"] = (time.perf_counter() - started) * 1000
     declined = f"I could not find an answer to this in the Kubernetes {', '.join(resolved.versions)} docs."

@@ -55,10 +55,25 @@ def test_quotes_are_exact_and_neighbours_merge(db, fake):
         assert set(q) == {"version", "file", "text"} and q["version"] == "1.36" and in_git(q)
 
 
-def test_comparison_quotes_every_version(db, fake):
-    fake(ok("E1"))
-    result, _ = A.answer(db, "Compare readiness probes in 1.35 and 1.38", CONFIG)
-    assert result["quotes"] and all(in_git(q) for q in result["quotes"])
+def test_text_shared_by_versions_is_quoted_for_each(db, fake):
+    question = "Compare readiness probes in 1.35 and 1.38"
+    _, ids = A.show(A.load(db, A.search_all(db, question, ["1.35", "1.38"], CONFIG["chunks_multi"])))
+    fake(ok(next(i for i, (c, _) in ids.items() if len(c.places) == 2)))
+    result, trace = A.answer(db, question, CONFIG)
+    assert {q["version"] for q in result["quotes"]} == {"1.35", "1.38"} and not trace["failures"]
+    assert all(in_git(q) for q in result["quotes"])
+
+
+def test_comparison_citing_one_version_is_retried(db, fake):
+    question = "What changed for Pods between 1.35 and 1.38?"
+    chunks = A.load(db, A.search_all(db, question, ["1.35", "1.38"], CONFIG["chunks_multi"]))
+    _, ids = A.show(chunks)
+    only = {v: next(i for i, (c, _) in ids.items() if list(c.places) == [v]) for v in ("1.35", "1.38")}
+    fake(ok(only["1.38"]), ok(*only.values()))
+    result, trace = A.answer(db, question, CONFIG)
+    assert {q["version"] for q in result["quotes"]} == {"1.35", "1.38"} and len(trace["failures"]) == 1
+    fake(ok(only["1.38"]), ok(only["1.38"]))
+    assert {q["version"] for q in A.answer(db, question, CONFIG)[0]["quotes"]} == {"1.38"}
 
 
 @pytest.mark.parametrize("bad", ["not json", ok("E999"), ok(), {"answer": "", "evidence_ids": ["E1"], "supported": True}])

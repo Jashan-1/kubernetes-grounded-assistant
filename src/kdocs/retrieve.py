@@ -78,6 +78,35 @@ def search(db, question, version, k):
     return ids + linked(db, ids, version)
 
 
+def same_section(db, cid, version, other):
+    """The chunk in `other` with the same page name, headings and position. Folders may differ: pages move."""
+    def section(v):
+        return db.execute(
+            "SELECT o.chunk_id, o.file FROM chunks c JOIN occurrences o ON o.chunk_id = c.id "
+            "WHERE c.context = (SELECT context FROM chunks WHERE id = ?) AND o.version = ? ORDER BY o.file, o.start",
+            (cid, v)).fetchall()
+
+    here = section(version)
+    page = next(file for c, file in here if c == cid).rsplit("/", 1)[1]
+    here = [c for c, file in here if file.endswith("/" + page)]
+    there = [c for c, file in section(other) if file.endswith("/" + page)]
+    return there[min(here.index(cid), len(there) - 1)] if there else None
+
+
+def search_all(db, question, versions, k):
+    """{version: chunk ids}. For a comparison, each version also gets the sections the others found first."""
+    found = {v: search(db, question, v, k) for v in versions}
+    if len(versions) == 1:
+        return found
+    result = {v: list(ids) for v, ids in found.items()}
+    for v, ids in found.items():
+        for cid in ids[: max(1, 2 * k // len(versions))]:
+            for other in versions:
+                if other != v and (twin := same_section(db, cid, v, other)) and twin not in result[other]:
+                    result[other].append(twin)
+    return result
+
+
 def load(db, ids_by_version):
     """Turn {version: [chunk ids]} into chunks. Text shared by versions is loaded once, with every place."""
     chunks = {}
