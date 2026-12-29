@@ -32,3 +32,12 @@ Checkpoint 2, on 30 development questions.
   re-ran the text match for each chunk ID. Writing `+rowid` in the filter took it to 3 ms with the same
   results. This is a bug fix made before Part 1 was measured, so it is not a Part 2 gain. Timed once, on
   one query ("How do readiness probes work?", version 1.38).
+
+## Development questions (2026-12-29, before any retrieval experiment)
+
+`evaluations/dev.jsonl` holds 70 questions. An AI coding tool drafted them from the docs, not from the assistant's answers. The author reviews them at Checkpoint 1.
+
+- A question that names no version expects 1.38, the newest. A question about an uncovered version expects a decline, so its `versions` list is empty.
+- Gold texts of one question that share a `fact` number are alternatives: finding any one of them is enough. Different numbers are different facts, and a full answer needs each of them.
+- `fully_correct` is the rule for the grade "correct". Anything it calls optional or allowed does not lower the grade.
+- Known before any run: the version rules read d62 ("go stable in kubernetes 1.39") as history, so 1.39 is not reported as uncovered. The assistant was not changed while the questions were written.
