@@ -49,8 +49,8 @@ To check one, look for its text in `git show <commit>:<file>`, with the commit f
 | Asks only about an uncovered version, such as 1.34 | Says it is not covered, without calling a model |
 | Mentions an uncovered version only as background | Answered for the version being asked about |
 | Is not answered by the docs | Says so, with empty `quotes`, because a quote that supports nothing would mislead |
-| The docs cover only part of the question | That part is answered, and the answer says what is missing |
-| Asks broadly what changed | What was found, and a note that the list is not complete |
+| The docs cover only part of the question | The model is told to answer that part and say what is missing (prompt v3, not measured yet) |
+| Asks broadly what changed | The model is told to say the list is not complete (prompt v3, not measured yet) |
 | The model cannot be reached | One retry, then an error in `answer`, empty `quotes` and exit code 1 |
 
 ## How it works
