@@ -11,7 +11,7 @@ from kdocs.ingest import MANIFEST, VERSIONS, read_blobs
 
 CATEGORIES = ["concepts", "flags_fields", "howto", "troubleshooting", "one_version", "version_diff",
               "unanswerable", "false_premise"]
-FIELDS = {"id", "category", "difficulty", "versions", "question", "answerable", "reference", "fully_correct", "gold"}
+FIELDS = {"id", "category", "difficulty", "versions", "question", "answerable", "reference", "grading", "gold"}
 
 
 def load(path):
@@ -32,7 +32,9 @@ def problems(questions):
         checks = {
             "unknown category": q["category"] in CATEGORIES,
             "difficulty must be easy, medium or hard": q["difficulty"] in ("easy", "medium", "hard"),
-            "empty question, reference or rule": all(q[k].strip() for k in ("question", "reference", "fully_correct")),
+            "empty question or reference": all(q[k].strip() for k in ("question", "reference")),
+            "grading must be a list of must-have points":
+                isinstance(q["grading"], list) and bool(q["grading"]) and all(p.strip() for p in q["grading"]),
             "unknown version": set(q["versions"]) <= set(VERSIONS),
             "only unanswerable questions have answerable false": q["answerable"] == (q["category"] != "unanswerable"),
             # every expected version needs evidence, and a question with no answer has none

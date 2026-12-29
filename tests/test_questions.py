@@ -14,7 +14,7 @@ DEV = load(ROOT / "evaluations/dev.jsonl")
 def test_development_questions():
     assert problems(DEV) == []
     assert Counter(q["category"] for q in DEV) == {
-        "concepts": 10, "flags_fields": 14, "howto": 12, "troubleshooting": 7, "one_version": 10,
+        "concepts": 10, "flags_fields": 14, "howto": 12, "troubleshooting": 7, "one_version": 12,
         "version_diff": 7, "unanswerable": 7, "false_premise": 3}
 
 
@@ -26,7 +26,9 @@ def test_development_questions():
     lambda q: q.update(gold=[]),
     lambda q: q.update(versions=["1.34"]),
     lambda q: q.update(answerable=False),
-    lambda q: q.pop("fully_correct"),
+    lambda q: q.pop("grading"),
+    lambda q: q.update(grading=[]),
+    lambda q: q.update(grading="one string"),
 ])
 def test_checker_finds_mistakes(change):
     question = copy.deepcopy(DEV[0])

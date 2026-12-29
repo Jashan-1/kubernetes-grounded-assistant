@@ -35,9 +35,10 @@ Checkpoint 2, on 30 development questions.
 
 ## Development questions (2026-12-29, before any retrieval experiment)
 
-`evaluations/dev.jsonl` holds 70 questions. An AI coding tool drafted them from the docs, not from the assistant's answers. The author reviews them at Checkpoint 1.
+`evaluations/dev.jsonl` holds 72 questions. The first draft had 70; d71 and d72 were added at the Checkpoint 1 review. Both mention an old version only as background and ask about a covered one. The dense search rule above now applies to all 72, with the same thresholds. An AI coding tool drafted them from the docs, not from the assistant's answers. The author reviews them at Checkpoint 1.
 
 - A question that names no version expects 1.38, the newest. A question about an uncovered version expects a decline, so its `versions` list is empty.
 - Gold texts of one question that share a `fact` number are alternatives: finding any one of them is enough. Different numbers are different facts, and a full answer needs each of them.
-- `fully_correct` is the rule for the grade "correct". Anything it calls optional or allowed does not lower the grade.
+- `grading` lists only the must-have points. Extra detail in `reference` is not required. Gold texts that supported only optional points (d26, d34, d37, d46) were removed, so retrieval is not scored on them. Quotes are checked separately, not through `grading`.
 - Known before any run: the version rules read d62 ("go stable in kubernetes 1.39") as history, so 1.39 is not reported as uncovered. The assistant was not changed while the questions were written.
+- Also known before any run: for d71 and d72 the version rules search only the right version, but the assistant will add a "Not covered" note about the old version, which was only background.
