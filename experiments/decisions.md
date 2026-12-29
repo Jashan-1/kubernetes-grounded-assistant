@@ -820,3 +820,5 @@ fails, F2 stays Final. Known before the run: with `low`, Luna used no reasoning 
 **The ready-made index (2026-12-30).** `uv run python -m kdocs.setup` downloads the author's exact index from a GitHub release, checks its SHA-256 (in `data/release.json`)
 and refuses to overwrite another index. The file also holds the credit and the licence of the Kubernetes docs. It is not published yet. Without an index, `./ask` now names
 this command.
+Tested in a new clone with empty caches, from the local file: 64 seconds for the packages and 209 for the index and the embedding model, so about 4.5 minutes instead of 31.
+The time to download the 78 MB from GitHub is not included. The unpublished address gives a clear error with the two rebuild commands.

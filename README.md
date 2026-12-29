@@ -40,7 +40,7 @@ and search times from 2026-12-29.
 | | |
 |---|---|
 | Python packages | 220 MB download on a Mac, 333 MB on Linux (from the lock file, not installed there). About 950 MB on disk |
-| Whole install with the ready-made index | not measured yet |
+| Whole install with the ready-made index | 4.5 minutes, plus the download of the 78 MB index, which was tested from a local file |
 | Whole install with the full rebuild | 31 minutes: 5 for the docs and the index, 26 for the embedding model and the vectors |
 | Embedding model | 1.2 GB, downloaded once during setup |
 | Index | 99 MB, plus 79 MB of vectors |
