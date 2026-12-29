@@ -20,11 +20,17 @@ WITH_LATEST = re.compile(r"\b(?:to|and|vs\.?|versus|with|than|or)\s+(?:the\s+)?(
 RANGE = re.compile(r"\s*(?:to|through|until|till|up to|-|–|—|→|->)\s*(?:kubernetes |k8s |version )?$", re.I)
 COMPARES = re.compile(r"\b(?:chang\w*|differ\w*|new|compar\w*|added|removed)\b", re.I)
 # "stable since 1.33" and "was it added in 1.33?" mention a version without asking about its docs
-SINCE = re.compile(r"\b(?:since|after|as of)\s+(?:\w+\s+){0,2}$", re.I)
-HISTORY = re.compile(
-    r"\b(?:since|before|after|until|prior to|as of|from)\s+(?:\w+\s+){0,2}$"
-    r"|\b(?:introduced|added|removed|deprecated|graduated?|promoted|became|become|released|dropped|went|go|reach\w*)\b"
-    r"[^.?!]{0,40}\bin\s+(?:\w+\s+){0,2}$", re.I)
+GAP = r"\s+(?:(?:the|kubernetes|k8s|version|release|about|around|at|least)\s+){0,3}$"
+SINCE = re.compile(r"\b(?:since|after|as of)" + GAP, re.I)
+EVENT = (r"(?:introduced|added|removed|deprecated|promoted|released|dropped"
+         r"|(?:graduated?|became|become|went|go|reach\w*)\s+(?:to\s+)?(?:alpha|beta|stable|ga|general)\b)")
+HISTORY = re.compile(r"\b(?:since|before|after|until|prior to|as of|from)" + GAP
+                     + r"|(?<!\bthe )(?<!\ba )(?<!\bany )\b" + EVENT + r"[^.?!]{0,40}\bin" + GAP, re.I)
+# "which features went stable in 1.34" asks what that release did, so it is about 1.34 and not background
+THINGS = (r"(?:(?:new|other|all|alpha|beta|stable|features?|gates?|apis?|flags?|fields?|things?|stuff|resources?|metrics?"
+          r"|admission|plugins?)\s+)")
+RELEASE = re.compile(rf"\b(?:what(?:'s)?\s+{THINGS}*|(?:which|what are|list|show me)\s+(?:the\s+)?{THINGS}+(?:that\s+)?)(?:(?:got|gets?|was|were|is|are|has|have|been|will|be)\s+)*"
+                     + EVENT + r"[^.?!,]{0,40}\bin" + GAP, re.I)
 
 # The rules below decide whether a version we do not have is asked about or is only part of the story.
 FILLER = r"\s+(?:(?:an?|the|our|old|older|kubernetes|k8s|version|cluster|on|in|with|running)\s+){0,3}$"
@@ -91,7 +97,8 @@ def resolve(question):
             asked |= set(range(low, min(high, low + 50) + 1))
         elif len(found) == 1 and SINCE.search(before) and COMPARES.search(question) and first <= minor < last:
             asked |= set(range(minor, last + 1))  # "what changed since 1.36?"
-        elif len(found) == 1 and HISTORY.search(before) and not WITH_LATEST.search(question):
+        elif (len(found) == 1 and minor <= last and HISTORY.search(before)  # a newer release has no history yet
+              and not RELEASE.search(before) and not WITH_LATEST.search(question)):
             continue
         elif SINCE.search(before) and not first <= minor <= last:
             continue  # "stable since 1.33 in 1.36?" asks about 1.36

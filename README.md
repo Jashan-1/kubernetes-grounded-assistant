@@ -94,7 +94,6 @@ Model spend up to 2026-12-29 is $0.01.
 
 Known limits:
 
-- "Goes stable in 1.39" is read as history, so 1.39 is not reported as uncovered.
 - Version rules are plain patterns. Unusual wording can still add or drop the "Not covered" note.
 - Images, and the few HTML, JSON and Python files in the docs, are not indexed. Counts are in
   `data/ingest_report.json`.
