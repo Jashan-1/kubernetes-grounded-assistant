@@ -22,6 +22,18 @@ Otherwise ship BM25 only.
 - Hybrid takes 50 chunks from each search and fuses them with RRF, constant 60. Dense search uses Qwen3-Embedding-0.6B with the query instruction from its model card.
 - "Best Recall@10" for the 85% stop rule is the overall figure of the best of R0 to R4.
 
+### Two numbers, never mixed (fixed 2026-12-29, after R0 to R4 and before R5 and R6)
+
+- **Search recall** at 5, 8 and 10 scores the ranking alone, as defined above. The model receives 8 chunks for a question about one version, so Recall@8 is the figure for choosing a reranker.
+- **Received recall** scores what the model is really given: 8 chunks for one version or 4 per version for several, plus the example and feature gate files they link to, plus the same section from the other versions in a comparison. It is always reported separately.
+
+### Reranker (fixed 2026-12-29, before R5 and R6)
+
+- R5 is `cross-encoder/ms-marco-MiniLM-L6-v2` on CPU, R6 is `Qwen3-Reranker-0.6B`. Each reorders hybrid's top 30 for each version.
+- A reranker is kept only if it raises search Recall@8 by at least 3 points over hybrid **and** adds at most 500 ms at p95 on CPU. If both pass, the one with the higher Recall@8 is used.
+- For R6, 5 questions are timed on CPU first. Over 3 seconds per question, it is still run once for its quality number but marked as too slow to ship.
+- After R5 and R6 the search work stops. The best setup under these rules is used in Stage 5 even if Recall@10 is below 85%. That line was the author's stop rule for the first round, and the author lifted it after seeing R0 to R4.
+
 ## Judge
 
 `gpt-6.1-terra`. OpenAI lists no dated snapshot for it (checked 2026-12-29), so the exact ID is
@@ -61,6 +73,17 @@ SHA-256 of `evaluations/dev.jsonl`:
 
 Last change before freezing: d84 only needs the name of the feature gate. The list of components is optional.
 
+### Gold list changed on 2026-12-29, after R0 to R4 and before any model run on these questions
+
+New SHA-256 of `evaluations/dev.jsonl`:
+
+`7ef11d4b51735cb329387ac3e6e6e8a727b91c9d1d4a1f795f2e044303bc4484`
+
+- Seven questions got 11 more gold passages (d06, d07, d23, d28, d58, d74, d81). These passages state the missing fact and were already in hybrid's top 10, so the gold list was incomplete. The author approved each one.
+- d39 lost one gold fact. It only explained why the drain hangs, which its grading does not ask for.
+- Questions, references and grading did not change.
+- **Possible bias:** the additions came from reading hybrid's misses, so they may favour hybrid over the other setups. R0 to R4 were scored again with the new gold, and the old scores stay in the log.
+
 # Findings before the baseline
 
 - **Search query plan, 2026-12-29.** One BM25 query with a version filter took 1,208 ms because SQLite
@@ -86,3 +109,4 @@ Last change before freezing: d84 only needs the name of the feature gate. The li
 - Hybrid (R2) beats BM25 (R0) by 15.0 points of Recall@5, 68.9% against 53.9%, so dense search is kept under the rule above.
 - 1,024 dimensions did not beat 512 on Recall@10 (71.0% against 73.4%), and BM25 without headings was worse (58.6% against 65.6%). Neither is used.
 - The best Recall@10 is 73.7% (R2), below the 85% the author set as the line for starting paid runs. Stage 5 has not started. The author decides the next step.
+- **Known limitation:** "Why does kubectl apply say it's unchanged?" is declined although `tutorials/stateful-application/basic-stateful-set.md` shows and explains that output. The explanation is two lines inside a long section about deleting StatefulSets, which ranks 52nd in BM25 and 4,445th in dense search. Searching by paragraph could fix this kind of miss. It was not tried.

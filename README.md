@@ -84,7 +84,7 @@ Rules that were fixed before the results they apply to are in
 |---|---|
 | Index, version rules, BM25 search, `./ask` | Working |
 | Run log and spend ledger | Working. Runs that would take the total above $25 are refused |
-| Development questions | 70 written, with 154 gold texts checked against git |
+| Development questions | 70 written, with 164 gold texts checked against git |
 | Hidden questions | 30 written and kept outside this repository. Their SHA-256 is in `decisions.md` |
 | Retrieval experiments, including dense search | Not run |
 | Answer quality | Not measured |
@@ -96,6 +96,8 @@ Model spend up to 2026-12-29 is $0.01.
 
 Known limits:
 
+- A fact in one or two lines of a long section on another topic can be missed. "Why does kubectl apply say it's
+  unchanged?" is declined for this reason, although the docs explain it.
 - Version rules are plain patterns. Unusual wording can still add or drop the "Not covered" note.
 - Images, and the few HTML, JSON and Python files in the docs, are not indexed. Counts are in
   `data/ingest_report.json`.
