@@ -20,9 +20,9 @@ PRICES = {
     "gpt-6-luna": {"input": 0.10, "cached": 0.01, "cache_write": 0.125, "output": 0.50},
     "gpt-5.4-mini-2026-03-17": {"input": 0.75, "cached": 0.075, "cache_write": 0.75, "output": 4.50},
     "gpt-6.1-terra": {"input": 1.00, "cached": 0.05, "cache_write": 1.25, "output": 5.00},
-    # cached input is priced as normal input until Groq's cache price is checked (experiment P2-5)
-    "openai/gpt-oss-120b": {"input": 0.33, "cached": 0.33, "cache_write": 0.33, "output": 0.71},
-    "openai/gpt-oss-20b": {"input": 0.17, "cached": 0.17, "cache_write": 0.17, "output": 0.36},
+    # Groq caches by itself and halves the price of cached input
+    "openai/gpt-oss-120b": {"input": 0.33, "cached": 0.17, "cache_write": 0.33, "output": 0.71},
+    "openai/gpt-oss-20b": {"input": 0.17, "cached": 0.09, "cache_write": 0.17, "output": 0.36},
 }
 GROQ_URL = "https://api.groq.com/openai/v1"
 # These models charge 1.25x to cache every prompt over 1,024 tokens. Our prompts are nearly all unique, so opt out.
