@@ -651,3 +651,37 @@ build on, and the estimate says that it would miss the target anyway. This round
 
 **Search work is over (2026-12-30, the author's decision).** The author agreed that S1, S2 and S3 failed. Search stays as in Part 1,
 and P2-14 and P2-15 do not run. What is left before choosing Final is the second hand check of quote support.
+
+### Second hand check, and the final table (2026-12-30)
+
+**Agreement: 12 of 20. The rule needs 16, so it fails.** The grades were locked and committed (`0e1bf95`) before the key was
+opened, and the key matches the SHA-256 recorded above. How independent these grades are is still to be confirmed by the author.
+
+| | Judge: core supported | Judge: not supported |
+|---|---|---|
+| Author: yes | 9 | 7 |
+| Author: no | 1 | 3 |
+
+By system: Part 1 5 of 8, P2-3 3 of 4, P2-6 2 of 4, P2-8 2 of 4. In 7 of the 8 disagreements the judge was stricter. The other one is
+06 (P2-6 d37).
+
+**So the judge is not fixed again, and support is reported as not reliable.** Final is chosen by correctness and exact quotes.
+Both support scores stay in the log and are shown together. The rule for support was changed after the author's first hand
+check found 14 of 20 agreement; with the new rule it was 12 of 20.
+
+Groq costs are without its caching discount. Targets: 56 correct, no wrong refusals, $0.0001137 per question, p95 1,901 ms.
+
+| Version | Correct | Exact quotes | Old support | New support | Wrong refusals | Cost per question | Per 1 million | p50 / p95 ms |
+|---|---|---|---|---|---|---|---|---|
+| Part 1, two runs | 58, 60 | all | 49, 50 | 38, 39 | 0, 0 | $0.000569 | $569 | 2,040 / 3,601 and 1,952 / 4,003 |
+| P2-1 | 51 | all | 37 | not measured | 1 | $0.002013 | $2,013 | 1,114 / 2,021 |
+| P2-2 | 45 | all | 22 | not measured | 3 | $0.001853 | $1,853 | 776 / 1,460 |
+| P2-3 | 53 | all | 36 | 25 | 2 | $0.002012 | $2,012 | 1,011 / 1,795 |
+| P2-4a | 49 | all | 35 | not measured | 1 | $0.001296 | $1,296 | 918 / 1,392 |
+| P2-4b | 49 | all | 42 | not measured | 2 | $0.000921 | $921 | 855 / 1,361 |
+| P2-5 | 45 | all | 34 | not measured | 1 | $0.000479 | $479 | 841 / 1,478 |
+| P2-6 | 52 | all | 56 | 44 | 0 | $0.000229 | $229 | 1,721 / 3,408 |
+| P2-7 | 49 | all | 44 | not measured | 3 | $0.000245 | $245 | 2,125 / 3,877 |
+| P2-8 | 48 | all | 41 | 34 | 2 | $0.002216 | $2,216 | 1,308 / 2,228 |
+
+No Part 2 version reaches 56 correct, and none meets the cost target. The author chooses Final.
