@@ -511,4 +511,4 @@ def test_examples_are_not_evaluation_questions():
     block = (web.PAGE / "app.js").read_text().split("const EXAMPLES", 1)[1].split("};", 1)[0]
     shown = {q.lower() for q in re.findall(r'"([^"]+\?)"', block)}
     used = {json.loads(line)["question"].lower() for f in (ROOT / "evaluations").glob("*.jsonl") for line in f.open() if line.strip()}
-    assert len(shown) == 8 and not shown & used
+    assert len(shown) == 11 and not shown & used
