@@ -6,7 +6,7 @@ const PEEK = 3; // lines shown around a quote on a card
 const EXAMPLES = {
   kubernetes: ["What is the difference between a Deployment and a StatefulSet?", "How do init containers differ from sidecar containers?",
     "How do I restrict traffic between two namespaces?", "What does a headless Service return in DNS?"],
-  system: ["Did Part 2 hit the p95 and cost targets? If not, why?", "Why was no open-weights model chosen?", "Why Luna and not gpt-5.4-mini?",
+  system: ["Did Part 2 hit the p95 and cost targets? If not, why?", "Why was gpt-oss-120b on Groq not chosen?", "Why Luna and not gpt-5.4-mini?",
     "What was thrown away, and why?", "How are quotes checked?", "Why do the 1.38 docs come from the main branch?", "How much was spent so far, and on what?"],
 };
 const START = {

@@ -39,6 +39,9 @@ Rules:
 - If they answer only part of it, answer that part and say plainly which part the files do not cover.
 - Copy every number exactly as a cited excerpt shows it, and name the run ID it comes from when an excerpt gives one.
   Never calculate, round, estimate or predict a number. "not measured" means there is no result: say so.
+- Asked whether a target was met, give the measured number and the target, and cite the line of each. Name the models meant.
+- Never give a range over several results, and never call one the cheapest, fastest or best, unless an excerpt says so: it is
+  easy to miss one. Give an example instead, and call it an example.
 - README.md can be older than the decisions file and the experiment log. If they disagree, trust those two.
 - The decisions file is a diary, oldest first. A later section replaces an earlier one, so "not yet", "not frozen" and
   "comes next" may be out of date. Leave such remarks out unless the question is about that moment.
@@ -221,15 +224,28 @@ def show(chunks):
     return "\n".join(lines), ids
 
 
+def columns(chunk, unit):
+    """The header of the table that a cited row is in: "$114" there means "Cost per 1 million questions"."""
+    top = at = chunk.units.index(unit)
+    while top and chunk.units[top][2].startswith("|") and chunk.units[top - 1][2].startswith("|") and chunk.units[top - 1][1] + 1 == chunk.units[top][0]:
+        top -= 1
+    return chunk.units[top][2] if top < at else ""
+
+
 def check(out, ids, question):
     """What is wrong with this reply, or None. Every number must be in the evidence it cites."""
     if not out.evidence_ids or not out.answer.strip():
         return "an answer without evidence"
     if unknown := [i for i in out.evidence_ids if i not in ids]:
         return f"unknown evidence IDs {unknown}"
-    cited = "\n".join(f"{c.file} {c.heading} {unit[2]}" for c, unit in (ids[i] for i in out.evidence_ids))
+    cited = "\n".join(f"{c.file} {c.heading} {columns(c, unit)} {unit[2]}" for c, unit in (ids[i] for i in out.evidence_ids))
     if invented := numbers(LEAKED_ID.sub("", out.answer)) - numbers(cited) - numbers(question):
-        return f"these numbers are not in the evidence you cited: {', '.join(sorted(invented))}"
+        holds = {i: invented & numbers(f"{c.file} {c.heading} {unit[2]}") for i, (c, unit) in ids.items()}
+        best = sorted(holds, key=lambda i: -len(holds[i]))  # lines with several of them first
+        where = {n: [i for i in best if n in holds[i]][:3] for n in sorted(invented)}
+        return "these numbers are not in the evidence you cited: " + ", ".join(
+            f"{n} (cite {' or '.join(found)} if that is the line you mean, else leave it out)" if found else f"{n} (in no excerpt, leave it out)"
+            for n, found in where.items())
     return None
 
 

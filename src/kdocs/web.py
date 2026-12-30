@@ -298,6 +298,8 @@ def ask_system(question):
         raise
     except Exception as e:
         raise explain(e, system.MODEL, None) from e
+    if trace["outcome"] == "rejected_output":
+        print("Answer not used:", *trace["failures"], sep="\n  ", file=sys.stderr)
     sha = trace["commit"]
     repo = own_repo(sha)
     reply = {"answer": text, "outcome": trace["outcome"], "sent": question, "config": None, "ms": trace["total_ms"],

@@ -96,9 +96,28 @@ def test_numbers_must_be_in_the_cited_evidence(fake):
     fake(ok("It is about 8.6 times cheaper.", e), ok("It needed 57 and got 52.", e))
     _, _, trace = system.answer(q)
     assert trace["outcome"] == "answered" and "8.6" in trace["failures"][0]
+    assert "8.6 (in no excerpt" in trace["failures"][0]
     fake(ok("About 8.6 times.", e), ok("About 8.5 times.", e))
     text, found, trace = system.answer(q)
     assert (text, found, trace["outcome"]) == (system.DECLINED, [], "rejected_output") and trace["cost"] == 0.002
+
+
+def test_a_retry_is_told_where_the_missing_number_is(fake):
+    q = "Did Part 2 hit the p95 and cost targets? If not, why?"
+    missed, result = id_of(q, "README.md", "**Part 2 missed.**"), id_of(q, "reports/writeup.md", "| 3,178 ms |")
+    calls = fake(ok("Final has a p95 of 3,178 ms.", missed), ok("Final has a p95 of 3,178 ms.", missed, result))
+    text, found, trace = system.answer(q)
+    assert trace["outcome"] == "answered" and result in trace["failures"][0].split("3178 (cite ")[1].split(" if ")[0].split(" or ")
+    assert any(b"3,178 ms" in raw[start:end] for _, raw, start, end, _ in found) and "3,178" in text
+
+
+def test_a_table_row_is_read_with_its_header(fake):
+    q = "Did Part 2 hit the p95 and cost targets? If not, why?"
+    row = id_of(q, "README.md", "*Part 2 target*")
+    fake(ok("The cost target was $114 per 1 million questions, at a p95 of 1,901 ms.", row))
+    assert system.answer(q)[2]["outcome"] == "answered"
+    fake(ok("The cost was $229.", row), ok("The cost was $229.", row))  # a number of another row still needs that row
+    assert system.answer(q)[2]["outcome"] == "rejected_output"
 
 
 def test_logged_numbers_name_their_run(fake):
