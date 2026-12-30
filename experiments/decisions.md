@@ -886,3 +886,27 @@ For a question about several versions, embed the question once and search the ve
 order**, in Part 1 and in Final. Search p95 is reported before and after. No model is called: `experiments/search_time.py`.
 
 `tenant_id` and `cache_hit` are removed from the retrieval trace, because they never changed. The two runs `1230-090644` still have them.
+
+**Kept.** All 70 questions get the same chunks in the same order as in the runs `1230-090644`, in both versions and in all three rounds. The sections that match in the other versions
+are now also looked up for all versions at the same time, because that was the slowest part.
+
+| Search time, three rounds, no model | p50 | p95 | Slowest | Comparisons only, p50 / p95 |
+|---|---|---|---|---|
+| Part 1 before, `1230-092325-search-part1` | 41 ms | 201 ms | 588 ms | 201 / 534 ms |
+| Part 1 after, `1230-092428-search-part1` | 41 ms | **145 ms** | 245 ms | 145 / 243 ms |
+| Final before, `1230-092325-search-final` | 43 ms | 213 ms | 637 ms | 213 / 618 ms |
+| Final after, `1230-092428-search-final` | 42 ms | **149 ms** | 267 ms | 149 / 243 ms |
+
+In the full runs the search was slower than here (p95 249 and 247 ms before the change). It was not timed again in a full run. The git tag `part1` keeps the old search.
+
+## One label for d66 everywhere (2026-12-30, the author's decision)
+
+Until now the reports showed two counts and the log mixed them: the F3 runs and the two runs for ragas were graded with the corrected label, everything before them with the old one.
+**Now the README, the write-up and the log use only the corrected label**, "answerable, 2027-06-28". Older entries in this file keep the counts of their time.
+- No answer was graded again. A run is wrong on d66 unless its answer gives the date, and among the older runs only F2 does. So F2 goes from 62 to 63 and every other older run loses one.
+- P2-5 declined d66, which is now a wrong refusal: 2 instead of 1. An answer to d66 no longer counts as an answer to an unanswerable question.
+- Part 1 averages 58 (57, 59), Final 62 (63, 61). The line "at most 3 fewer than Part 1" moves from 56 to 55. The best Part 2 setup has 52, so nothing changes sides.
+- The files in `experiments/judged/` are not changed. The old counts are in the notes of each log row.
+- The runs for ragas gave 58 (Part 1) and 60 (Final), a third run of each. Over three runs the averages are 58 and 61.3. `final.toml` has the settings of `f3.toml`.
+- Recall on the 65 questions instead of 64: Recall@8 78.7% (Part 1) and 80.3% (Final), Recall@10 80.3% and 81.8%, text received 87.9% and 89.5%. Tests that compare two searches keep their
+  64 questions, because neither side searched the release dates.

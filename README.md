@@ -123,43 +123,43 @@ from the right version.
 
 | Setup | Model | Correct | Wrong refusals | Cost per 1 million questions | p50 / p95 ms |
 |---|---|---|---|---|---|
-| **Part 1**, two runs | gpt-6-luna | 58 and 60 (57 and 59) | 0 and 0 | $569 | 2,040 / 3,601 and 1,952 / 4,003 |
-| *Part 2 target* | | *at least 56* | *0* | *$114* | *p95 1,901* |
-| P2-1, open-weights model on Groq | gpt-oss-120b | 51 | 1 | $2,013 | 1,114 / 2,021 |
-| P2-2, low reasoning effort | gpt-oss-120b | 45 | 3 | $1,853 | 776 / 1,460 |
-| P2-3, P2-1 with shorter answers | gpt-oss-120b | 53 | 2 | $2,012 | 1,011 / 1,795 |
-| P2-4a, 8 chunks | gpt-oss-120b | 49 | 1 | $1,296 | 918 / 1,392 |
-| P2-4b, 4 chunks | gpt-oss-120b | 49 | 2 | $921 | 855 / 1,361 |
-| P2-5, smaller model, 4 chunks | gpt-oss-20b | 45 | 1 | $479 | 841 / 1,478 |
-| P2-6, Part 1's model, 4 chunks | gpt-6-luna | 52 | 0 | $229 | 1,721 / 3,408 |
-| P2-7, P2-6 with a reranker | gpt-6-luna | 49 | 3 | $245 | 2,125 / 3,877 |
-| P2-8, evidence for each claim | gpt-oss-120b | 48 | 2 | $2,216 | 1,308 / 2,228 |
+| **Part 1**, two runs | gpt-6-luna | 57 and 59 | 0 and 0 | $569 | 2,040 / 3,601 and 1,952 / 4,003 |
+| *Part 2 target* | | *at least 55* | *0* | *$114* | *p95 1,901* |
+| P2-1, open-weights model on Groq | gpt-oss-120b | 50 | 1 | $2,013 | 1,114 / 2,021 |
+| P2-2, low reasoning effort | gpt-oss-120b | 44 | 3 | $1,853 | 776 / 1,460 |
+| P2-3, P2-1 with shorter answers | gpt-oss-120b | 52 | 2 | $2,012 | 1,011 / 1,795 |
+| P2-4a, 8 chunks | gpt-oss-120b | 48 | 1 | $1,296 | 918 / 1,392 |
+| P2-4b, 4 chunks | gpt-oss-120b | 48 | 2 | $921 | 855 / 1,361 |
+| P2-5, smaller model, 4 chunks | gpt-oss-20b | 44 | 2 | $479 | 841 / 1,478 |
+| P2-6, Part 1's model, 4 chunks | gpt-6-luna | 51 | 0 | $229 | 1,721 / 3,408 |
+| P2-7, P2-6 with a reranker | gpt-6-luna | 48 | 3 | $245 | 2,125 / 3,877 |
+| P2-8, evidence for each claim | gpt-oss-120b | 47 | 2 | $2,216 | 1,308 / 2,228 |
 
-- **Part 2 missed.** No Part 2 setup reaches 56 correct, and none meets the cost target. Five of those on Groq meet the time target. Groq costs are
+- **Part 2 missed.** No Part 2 setup reaches 55 correct, and none meets the cost target. Five of those on Groq meet the time target. Groq costs are
   without its caching discount. The final version below has the quality, but it misses both the cost and the time target.
 - **The final version will be based on Part 1**, with three changes that each passed a rule written before its run:
 
 | Change | Correct | Wrong refusals | Cost per 1 million questions | p50 / p95 ms |
 |---|---|---|---|---|
-| F1: says "I did not find it in the pages I checked", not "the docs do not say" | 61 (60) | 0 | $578 | 1,900 / 3,910 |
-| F2: F1, and also searches release dates, diagram text and picture descriptions | 62 (63) | 0 | $578 | 1,894 / 3,950 |
-| **F3 = final version:** F2 without reasoning, two runs | 62 and 60 (63 and 61) | 0 and 0 | $570 | 1,842 / 2,630 and 1,845 / 3,726 |
+| F1: says "I did not find it in the pages I checked", not "the docs do not say" | 60 | 0 | $578 | 1,900 / 3,910 |
+| F2: F1, and also searches release dates, diagram text and picture descriptions | 63 | 0 | $578 | 1,894 / 3,950 |
+| **F3 = final version:** F2 without reasoning, two runs | 63 and 61 | 0 and 0 | $570 | 1,842 / 2,630 and 1,845 / 3,726 |
 
-- **None of the three is proven to be more correct than Part 1.** Grades change by a few questions between runs even when the text sent is the
+- **Final is at least as accurate as Part 1, but its lead is not proven.** Its two runs average 62 correct, against 58. A third run of each, made for ragas, gave 60 and 58. Grades change by a few questions between runs even when the text sent is the
   same. F1 is about honest wording: in the two Part 1 runs, 17 and 19 answers said the docs lack something, and at least 4 in each
   were false. In F1, 3 to 5 such claims remained, and none was
   found to be false. In the final version one is false, in both runs (d69). F2 adds answers to date questions, such as when 1.36
   reaches its end of life. Diagrams were added too, but no question shows that they help.
 - **F3 is probably faster at p95, but that is not proven.** Its average p95 of 3,178 ms is 19.5% below F2, but its two runs are far apart.
-- **The counts in brackets** use a corrected label for that one question, d66. Its old label was "not in the docs", which stopped being true when the
-  release schedule was indexed. The label was changed after the F2 run, so both counts are always shown. The Part 2 setups have only the old count.
+- **All counts use the corrected label of one question, d66.** Its first label was "not in the docs", which stopped being true when the release schedule was indexed. The
+  label was changed after the F2 run. With the old label Part 1 averaged 59, Final 61, and 56 were needed, so no result changes sides. Each log row keeps its old count in the notes.
 - **Whether quotes support the answer is not reliably measured.** The author checked the grading model by hand twice, on 20 answers each time.
   On correctness they agreed on 17 of 20. On support they agreed on 14 of 20, and on 12 of 20 after the rule was changed. 16 was needed, so support
   scores are in the log but were not used to choose. These were practice
   rounds, and neither is independent: the author had seen an AI review before finishing the first, and the second was AI-assisted. The official 20 hand grades,
   on answers of the final version, are not done yet.
-- **Search:** Recall@8 is 79.9% and Recall@10 is 81.5% on the 64 questions that had an answer in the docs before d66 was corrected. With 16 chunks and linked files, the
-  model receives 89.3% of the text it needs.
+- **Search**, on the 65 questions with an answer in the docs: Recall@8 is 78.7% in Part 1 and 80.3% in Final, Recall@10 is 80.3% and 81.8%. With 16 chunks and linked files, the model
+  receives 87.9% and 89.5% of the text it needs.
 - **Spend so far:** $10.03 on models, for everything. Runs that would take the total above $25 are refused.
 
 The 70 development questions have 165 gold texts, checked against git. The 30 hidden questions are kept outside this repository, and their SHA-256 is
@@ -167,31 +167,31 @@ in `decisions.md`. Every run, failed ones included, is in [experiments/experimen
 is in `experiments/runs/`, every grade in `experiments/judged/`, the hand checks in `experiments/grading/`, and the rules and
 decisions in [experiments/decisions.md](experiments/decisions.md). Each paid call is in `experiments/spend.csv`.
 
-### Search and answer quality with ragas
+### ragas
 
-Both versions in one new run on the 70 development questions, scored with [ragas](https://docs.ragas.io) 0.4.4 and gpt-6.1-terra. Recall@5, Precision@5 and MRR@10 come from the hand-approved
-gold texts, not from ragas. Final stands for Part 2, because no Part 2 setup passed.
+One run of Part 1 and Final on the 70 development questions, with [ragas](https://docs.ragas.io) 0.4.4 and gpt-6.1-terra. The first four rows are our own measurements.
 
-| | Target | Part 1 | Final | Hit or miss |
+| | Our target | Part 1 | Final | |
 |---|---|---|---|---|
-| Search latency, p95 | at most 200 ms | 249 ms | 247 ms | **miss** |
-| Recall@5 | over 0.85 | 0.747 | 0.763 | **miss** |
-| Precision@5 (0.394 is the highest possible) | at least 0.25 | 0.217 | 0.220 | **miss** |
-| MRR@10 | over 0.80 | 0.601 | 0.616 | **miss** |
-| Context precision | over 0.80 | 0.738 | 0.733 | **miss** |
+| Search p95 in that run | at most 200 ms | 249 ms | 247 ms | miss |
+| Recall@5 | over 0.85 | 0.747 | 0.763 | miss |
+| Precision@5, 0.394 at most | at least 0.25 | 0.217 | 0.220 | miss |
+| MRR@10 | over 0.80 | 0.601 | 0.616 | miss |
+| Context precision | over 0.80 | 0.738 | 0.733 | miss |
 | Context recall | over 0.85 | 0.911 | 0.926 | hit |
 | Faithfulness | over 0.90 | 0.960 | 0.957 | hit |
-| Answer correctness | over 0.85 | 0.661 | 0.687 | **miss** |
+| Answer correctness | over 0.85 | 0.661 | 0.687 | miss |
 
-- **The two versions are not clearly different on any answer score.** Their search differs mainly in one question, about a release date.
-- **Search is slow only when versions are compared:** p95 is 110 to 114 ms for questions about one version.
-- **ragas is stricter on correctness than the table above:** it also takes points off for true statements that the reference answer does not have. In this run our own judge gave Part 1 58 and Final 60 of 70.
+Limits:
 
-The method, the intervals and the reasons are in [experiments/decisions.md](experiments/decisions.md). To score a run again (paid, unless the replies are cached):
+- **Graded once,** so the noise of the grading model is not known. No difference between Part 1 and Final is proven here.
+- **The reference answers are short,** and ragas takes points off for true statements that they do not have. Answers that our own judge calls correct average about 0.7.
+- **The targets are our own,** not a standard. They were set before the scores were seen.
 
-```sh
-uv run --with ragas==0.4.4 python -m kdocs.ragas_scores evaluations/dev.jsonl 1230-090644-part1 1230-090644-final
-```
+**The search is faster since then.** Comparisons now embed the question once and search the versions at the same time, with the same chunks in the same order for all 70 questions.
+Timed without a model, p95 went from 201 to 145 ms (Part 1) and from 213 to 149 ms (Final). It was not timed again inside a full run, where searches were about 40 ms slower.
+
+Method and details: [experiments/decisions.md](experiments/decisions.md).
 
 Known limits:
 
