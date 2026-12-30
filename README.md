@@ -235,6 +235,8 @@ as `./ask`, and nothing else in this project needs it.
     A related or opposite question is therefore always answered anew. Answers are kept in memory until `./ui` stops.
 - The page offers two setups: **Part 1** (`configs/part1.toml`) and **Part 2**, which is the final version (`configs/final.toml`).
 - Each past question has its own address, so a reload keeps it open and the browser's Back button works.
+- It answers only on this computer. To show it through a tunnel such as ngrok, start `./ui --share https://YOUR-ADDRESS`. There is no
+  password: anyone with the address can ask paid questions, and can read and add saved checks.
 - Past questions stay in the browser. "Your check" saves to `manual_checks.jsonl`, which git ignores. These checks are
   separate from the official hand grades.
 

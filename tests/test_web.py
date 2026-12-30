@@ -406,6 +406,19 @@ def test_only_this_page_can_use_the_server(fake, server):
     assert not calls
 
 
+def test_share_adds_one_https_address_and_nothing_else(server):
+    ask = lambda host, origin: server("POST", "/api/ask", {"mode": "none", "question": "x"}, Host=host, Origin=origin)[0]
+    mine = "abc.ngrok-free.app"
+    assert ask(mine, f"https://{mine}") == 403  # off unless asked for
+    server.server.share = mine
+    assert ask(mine, f"https://{mine}") == 400 and server("GET", "/", Host=mine, Origin=None)[0] == 200  # 400: past the check
+    local = f"127.0.0.1:{server.port}"
+    assert ask(local, f"http://{local}") == 400
+    for host, origin in ((mine, f"http://{mine}"), (mine, "https://evil.example"), (mine, None), (mine, f"http://{local}"),
+                         ("evil.example", f"https://{mine}"), (f"x.{mine}", f"https://x.{mine}"), (local, f"https://{mine}")):
+        assert ask(host, origin) == 403
+
+
 @pytest.mark.parametrize("path", ["/../answer.py", "/fonts/../../web.py", "/%2e%2e/web.py", "/.env", "/api/source?file=.env", "//etc/passwd"])
 def test_no_path_from_the_browser_opens_a_file(server, path):
     assert server("GET", path)[0] == 404

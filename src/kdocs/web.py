@@ -389,12 +389,15 @@ def state():
 
 class Handler(BaseHTTPRequestHandler):
     def local(self):
-        """Only this page may talk to this server. A site that points its own name at 127.0.0.1 fails on Host."""
+        """Only this page may talk to this server. A site that points its own name at 127.0.0.1 fails on Host.
+        ./ui --share adds one https address, for a tunnel."""
         port = self.server.server_address[1]
-        hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
+        pages = {host: f"http://{host}" for host in (f"127.0.0.1:{port}", f"localhost:{port}")}
+        if share := getattr(self.server, "share", None):
+            pages[share] = f"https://{share}"
         host, origin = self.headers.get("Host"), self.headers.get("Origin")
         needs_origin = self.command == "POST"
-        return host in hosts and (origin == f"http://{host}" if origin or needs_origin else True)
+        return host in pages and (origin == pages[host] if origin or needs_origin else True)
 
     def reply(self, status, body, kind="application/json; charset=utf-8", **headers):
         data = body if isinstance(body, bytes) else (body if isinstance(body, str) else json.dumps(body)).encode()
@@ -465,14 +468,18 @@ def main():
     parser = argparse.ArgumentParser(prog="ui", description="Start the test console on this computer.")
     parser.add_argument("--port", type=int, default=PORT)
     parser.add_argument("--no-browser", action="store_true")
+    parser.add_argument("--share", metavar="ADDRESS", help="also answer at this tunnel address, such as https://abc.ngrok-free.app")
     args = parser.parse_args()
     try:
         server = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
     except OSError:
         sys.exit(f"Port {args.port} is in use. Is ./ui already running? If not, choose another: ./ui --port {args.port + 1}")
     server.daemon_threads = True
+    server.share = (args.share or "").lower().removeprefix("https://").strip("/")
     url = f"http://127.0.0.1:{args.port}"
     print(f"Test console: {url}\nStop it with Ctrl+C.", file=sys.stderr)
+    if server.share:
+        print(f"Also at https://{server.share}: anyone with this address can ask paid questions and see your saved checks.", file=sys.stderr)
     if not args.no_browser:
         webbrowser.open(url)
     try:
