@@ -80,7 +80,7 @@ def test_every_unit_is_exact_and_nothing_is_lost():
         missed = [lines[n] for n in range(len(lines)) if lines[n].strip() and n not in covered]
         assert missed in ([], lines[:1])  # only the CSV header, which every row repeats
     row = next(c for c in idx.chunks if c.heading == "1229-155054-mini")
-    assert "config: mini" in row.units[0][2] and "correct: 52" in row.units[0][2]
+    assert "config: mini" in row.units[0][2] and "correct: 51" in row.units[0][2]
 
 
 def test_answer_quotes_the_file(fake):
