@@ -267,15 +267,17 @@ def test_version_picker_never_overrules_the_question(fake, server, text):
 
 
 def test_configs_and_compare(monkeypatch, tmp_path):
-    assert [(c["label"], c["frozen"]) for c in web.configs()[:2]] == [("Final", True), ("Part 1", True)]
+    assert [(c["name"], c["label"]) for c in web.configs()] == [("part1", "Part 1"), ("final", "Part 2")]
     (tmp_path / "configs").mkdir()
     shutil.copy(ROOT / "configs/part1.toml", tmp_path / "configs")
-    (tmp_path / "configs/broken.toml").write_text("model = ")
-    (tmp_path / "configs/unknown.toml").write_text('model = "no-price"\nprompt = "v5"\nchunks = 1')
+    final = tmp_path / "configs/final.toml"
     monkeypatch.setattr(web, "ROOT", tmp_path)
     monkeypatch.setattr(A, "ROOT", tmp_path)
-    assert [c["name"] for c in web.configs()] == ["part1"] and not web.state()["compare"]
-    shutil.copy(ROOT / "configs/part1.toml", tmp_path / "configs/final.toml")
+    for text in (None, "model = ", 'model = "no-price"\nprompt = "v5"\nchunks = 1'):  # missing, broken, unknown model
+        if text:
+            final.write_text(text)
+        assert [c["name"] for c in web.configs()] == ["part1"] and not web.state()["compare"]
+    shutil.copy(ROOT / "configs/part1.toml", final)
     assert web.state()["compare"] and web.state()["default_config"] == "final"
 
 
@@ -335,6 +337,7 @@ def test_only_this_page_can_use_the_server(fake, server):
     for bad in ("", "  ", "x" * (web.MAX_QUESTION + 1), 5, None):
         assert server("POST", "/api/ask", question(bad))[0] == 400
     assert server("POST", "/api/ask", question(config="../part1"))[0] == 400
+    assert server("POST", "/api/ask", question(config="mini"))[0] == 400  # a real config, but not one the page offers
     assert not calls
 
 

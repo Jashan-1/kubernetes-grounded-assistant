@@ -599,7 +599,7 @@ async function start() {
   info = state;
   $("question").maxLength = info.max_question;
   $("version").replaceChildren(el("option", { value: "auto" }, "Auto version"), ...info.versions.map((v) => el("option", { value: v }, v)));
-  $("config").replaceChildren(...info.configs.map((c) => el("option", { value: c.name, title: `${c.model}, ${c.chunks} chunks` }, `${c.label}, ${c.model}`)));
+  $("config").replaceChildren(...info.configs.map((c) => el("option", { value: c.name, title: `configs/${c.name}.toml: ${c.model}, ${c.chunks} chunks` }, c.label)));
   if (info.default_config) $("config").value = info.default_config;
   if (info.configs.some((c) => c.name === kept.config)) $("config").value = kept.config;
   if (info.versions.includes(kept.version)) $("version").value = kept.version;

@@ -13,7 +13,6 @@ import shlex
 import subprocess
 import sys
 import threading
-import tomllib
 import webbrowser
 from contextlib import closing
 from datetime import datetime, timezone
@@ -46,7 +45,7 @@ POLICY = ("default-src 'none'; script-src 'self'; style-src 'self'; font-src 'se
 DIAGRAM_POLICY = ("sandbox allow-scripts; default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src data:; "
                   "base-uri 'none'; form-action 'none'; frame-ancestors 'self'")
 CHECKS = ROOT / "manual_checks.jsonl"
-FROZEN = {"part1": "Part 1", "final": "Final"}
+PARTS = {"part1": "Part 1", "final": "Part 2"}  # the only configs the page offers
 MAX_QUESTION, MAX_NOTE, MAX_BODY = 2000, 1000, 400_000
 AROUND = 40  # lines shown before and after a quote in the source panel
 # more than any one question can use, both tries included, so a question can never pass the spending limit
@@ -140,17 +139,16 @@ def own_repo(sha):
 
 
 def configs():
-    """Every config that can really run, the frozen ones first."""
+    """Part 1 and Part 2, each only if it can really run."""
     found = []
-    for path in sorted((ROOT / "configs").glob("*.toml")):
+    for name, label in PARTS.items():
         try:
-            c = load_config(path.stem)
+            c = load_config(name)
             if c["model"] in models.PRICES and c["prompt"] in PROMPTS:
-                found.append({"name": c["name"], "label": FROZEN.get(c["name"], c["name"]), "model": c["model"],
-                              "chunks": c["chunks"], "frozen": c["name"] in FROZEN})
-        except (tomllib.TOMLDecodeError, KeyError):
+                found.append({"name": name, "label": label, "model": c["model"], "chunks": c["chunks"]})
+        except (ValueError, KeyError):  # missing or not valid TOML, or a setting is missing
             continue
-    return sorted(found, key=lambda c: not c["frozen"])
+    return found
 
 
 def with_version(question, version):
@@ -340,7 +338,7 @@ def state():
     found = configs()
     names = [c["name"] for c in found]
     return {"configs": found, "default_config": next((n for n in ("final", "part1") if n in names), names[0] if names else None),
-            "versions": VERSIONS, "latest": LATEST, "compare": all(n in names for n in FROZEN), "warm": warm(),
+            "versions": VERSIONS, "latest": LATEST, "compare": all(n in names for n in PARTS), "warm": warm(),
             "max_question": MAX_QUESTION, "max_note": MAX_NOTE, "checks": len(read_checks())}
 
 
