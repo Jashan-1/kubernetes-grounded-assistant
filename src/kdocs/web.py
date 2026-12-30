@@ -264,7 +264,8 @@ def ask_kubernetes(question, config_name, version):
     key = ("kubernetes", config_name, resolve(sent))
     try:
         vector = chat.embed(sent) if config["search"] != "bm25" else None
-        if vector is not None and chat.off_topic(vector):
+        # without the version that the page adds: "in Kubernetes 1.36" makes any question look like one about Kubernetes
+        if vector is not None and chat.off_topic(question, vector if sent == question else chat.embed(question)):
             return said(chat.OFF_TOPIC.format(about=chat.ABOUT["kubernetes"]), "off_topic", sent, started) | {"loaded_model": cold}
         if known := chat.recall(key, sent, vector):
             return again(known, started)
@@ -273,6 +274,8 @@ def ask_kubernetes(question, config_name, version):
         with closing(connect()) as db:
             result, trace = answer(db, sent, config, purpose="ui")
             sources = kubernetes_sources(db, trace) if result["quotes"] else []
+        if chat.ITSELF.search(result["answer"]):
+            return said(chat.WHO.format(about=chat.ABOUT["kubernetes"]), "chat", sent, started) | {"cost": trace["cost"]}
     except Problem:
         raise
     except Exception as e:
@@ -294,6 +297,8 @@ def ask_system(question):
             return again(known, started)
         check_budget(system.MODEL)
         text, spans, trace = system.answer(question)
+        if chat.ITSELF.search(text):
+            return said(chat.WHO.format(about=chat.ABOUT["system"]), "chat", question, started) | {"cost": trace["cost"]}
     except Problem:
         raise
     except Exception as e:

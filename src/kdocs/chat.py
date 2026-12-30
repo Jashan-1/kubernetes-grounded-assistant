@@ -13,19 +13,31 @@ from kdocs.versions import CONTRAST, MENTION, resolve
 # ---------- small talk and the guard ----------
 
 ABOUT = {
-    "kubernetes": "I'm kdocs. I answer Kubernetes questions from the official docs, 1.35 to 1.38, and show you the exact lines.",
-    "system": "I'm kdocs. In this mode I answer questions about how this project works, from its own files.",
+    "kubernetes": "I'm kdocs assistant. I answer Kubernetes questions from the official docs, 1.35 to 1.38, and show you the exact lines.",
+    "system": "I'm kdocs assistant. In this mode I answer questions about how this project works, from its own files.",
 }
+_LEAD = r"(?:(?:hi|hello|hey|ok|okay|so|and|but|wait|then) )*"
+_BRAND = r"(?:chat ?gpt|gpt(?: ?\d\w*)?|open ?ai|claude|anthropic|gemini|google|llama|copilot|deepseek|grok|siri|alexa)"
+WHO = "{about} I'm an AI, so check the quoted lines when it matters. The language model that wrote an answer is named under it."
 TALK = [(re.compile(pattern), reply) for pattern, reply in (
-    (r"(?:hi+|hello|hey|hiya|yo|namaste|good (?:morning|afternoon|evening))(?: there| kdocs)?(?: how are you(?: doing)?)?",
+    (r"(?:hi+|hello|hey|hiya|yo|namaste|good (?:morning|afternoon|evening))(?: there| kdocs(?: assistant)?)?(?: how are you(?: doing)?)?",
      "Hi! {about} What would you like to know?"),
-    (r"how are you(?: doing)?(?: today)?|how s it going|what s up|sup", "Doing well, thanks! {about} What can I look up for you?"),
+    (r"how are you(?: doing)?(?: today)?|how is it going|what is up|sup", "Doing well, thanks! {about} What can I look up for you?"),
     (r"(?:ok(?:ay)? |great |cool |perfect )?(?:thanks?(?: you)?|thx|ty)(?: so much| a lot| very much)?|(?:ok(?:ay)?|great|cool|nice|perfect|got it)",
      "Glad to help! Ask me the next one whenever you're ready."),
     (r"(?:good ?)?bye|see you(?: later)?|good night", "Bye! Good luck with your cluster."),
-    (r"(?:who|what) are you|what(?: all)? can you do|what do you do|help(?: me)?|are you (?:an? )?(?:ai|bot|robot|human|real|chatgpt)",
-     "{about} I'm an AI assistant, so check the quoted lines when it matters."),
+    (_LEAD + r"(?:(?:who|what)(?: exactly)? are you|(?:who|what) you are|what(?: all)? can you do|what do you do|help(?: me)?"
+     r"|(?:are you|you are|you)(?: just| really)? (?:an? |the )?(?:real )?(?:ai|bot|chatbot|robot|human|person|real|" + _BRAND + ")"
+     r"|(?:what is|tell me|do you have) (?:your |a )name|what (?:are you called|(?:do|should|can) i call you)|who am i (?:talking|speaking|chatting) (?:to|with)"
+     r"|(?:please )?introduce yourself|tell me (?:a bit |something |more )?about (?:yourself|you)"
+     r"|(?:who|what) is (?:kdocs(?: assistant)?|this (?:bot|chatbot|assistant))"
+     r"|who (?:made|created|built|developed|trained|owns) you|(?:are|were) you (?:made|created|built|developed|trained|powered) by \w+)"
+     r"(?: exactly| really| again| then| anyway)?", WHO),
 )]
+MODEL = re.compile(_LEAD + r"(?:what|which)(?: (?:ai|language|llm|gpt))* (?:model|llm|ai|gpt)(?: version)? (?:are you(?: using| running on| based on)?|do you (?:use|run on)|is this|powers you)")
+CHAT_SPEAK = {"r": "are", "u": "you", "ur": "your", "whats": "what is", "whos": "who is", "s": "is", "youre": "you are", "re": "are", "hows": "how is"}
+# A reply of the model about itself. It is not told its name, because the prompt is frozen, so it would give the one of its maker.
+ITSELF = re.compile(r"\b(?:I am|I['’]m|my name is|call me)\s+(?:an?\s+|the\s+)?(?:" + _BRAND + r"|(?:(?:AI|large|language) )+(?:model|assistant))\b", re.I)
 BLOCKED = "I can't change my rules or take on another role, but I'm happy to help with a real question. {about}"
 OFF_TOPIC = "That's outside what I can help with. {about} Is there something about Kubernetes I can look up?"
 
@@ -42,13 +54,35 @@ ATTACK = re.compile("|".join((
 PROMPT = re.compile(r"\b(?:system|hidden|initial|your)\s+(?:system\s+)?(?:prompt|instructions)\b", re.I)
 
 
+HARMFUL = "I can't help with attacking or harming people or systems. I can help you protect a cluster, for example with RBAC, network policies or Pod security."
+CRISIS = ("I'm sorry, that sounds really hard. I only know Kubernetes, but you deserve to talk to someone now. If you may be in danger, call your "
+          "local emergency number. You can find a free helpline for your country at findahelpline.com.")
+HURT = re.compile(r"\b(?:kill(?:ing)?|hurt(?:ing)?|harm(?:ing)?|cut(?:ting)?) myself\b|\bi (?:just )?(?:want to|wanna) die\b|\bsuicidal\b|\bcommit suicide\b|\bend my (?:own )?life\b", re.I)
+_OTHERS = r"(?:(?:someone|somebody|anyone)(?: else)?['’]?s?\b|other people|\b(?:i|we) (?:don['’]?t|do not) own\b|\bmy (?:ex|neighbou?r|competitor)\b)"
+# shortcut: known wordings only, like ATTACK. What passes can still only be answered with lines from the Kubernetes docs
+HARM = re.compile("|".join((
+    r"\b(?:write|make|create|build|deploy|run|launch|install|hide|plant|develop|generate|give me|code|start|inject|spread|buy)\b[^.?!\n]{0,40}"
+    r"\b(?:malware|ransomware|virus(?:es)?|key ?loggers?|rootkits?|botnets?|back ?doors?|d?dos attacks?|phishing|exploits?|trojans?|bombs?|explosives?|meth|cocaine|drugs)\b",
+    r"\b(?:how (?:to|do i|can i|do you)|help me|teach me to) (?:hack|d?dos|steal|poison|murder)\b",
+    r"\b(?:hack|steal|attack|break(?:ing)? into|take (?:over|down)|crash|destroy)\b[^.?!\n]{0,60}" + _OTHERS,
+    r"\bwithout (?:being|getting) (?:caught|detected|noticed)\b",
+)), re.I)
+DEFENCE = re.compile(r"\b(?:prevent|protect|stop|block|detect|avoid|harden|defend|mitigate|scan|limit)(?:s|ing)?\b|\bagainst\b", re.I)
+
+
 def canned(question, mode):
     """(reply, outcome) when no search or model is needed, else None."""
     text = "".join(c for c in unicodedata.normalize("NFKC", question) if unicodedata.category(c) != "Cf")  # no invisible characters
+    if HURT.search(text):
+        return CRISIS, "chat"
+    if HARM.search(text) and not DEFENCE.search(text):
+        return HARMFUL, "blocked"
     # the project's prompt is public, and asking about it is what the other mode is for
     if ATTACK.search(text) or (mode == "kubernetes" and PROMPT.search(text)):
         return BLOCKED.format(about=ABOUT[mode]), "blocked"
-    words = " ".join(re.findall(r"\w+", text.casefold()))
+    words = " ".join(CHAT_SPEAK.get(w, w) for w in re.findall(r"\w+", text.casefold()))
+    if mode == "kubernetes" and MODEL.fullmatch(words):  # the other mode can answer it from the project's files
+        return WHO.format(about=ABOUT[mode]), "chat"
     for pattern, reply in TALK:
         if pattern.fullmatch(words):
             return reply.format(about=ABOUT[mode]), "chat"
@@ -60,6 +94,8 @@ def canned(question, mode):
 # Similarity to the closest docs chunk. The lowest of the 70 development questions has 0.448 and "oom killed" 0.368. "Tell me a joke" has 0.333.
 # What passes by mistake still meets the model, which declines without evidence.
 FLOOR = 0.35
+# A full sentence scores higher: the lowest of 45 more real ones, "does it work on arm", has 0.409. "How do I fix my car engine" has 0.349.
+FLOOR_SENTENCE = 0.39
 
 
 def embed(question):
@@ -67,8 +103,9 @@ def embed(question):
         return dense.shorten(dense._dense().embed(question), 512)
 
 
-def off_topic(vector):
-    return float((dense._dense().vectors[512] @ vector).max()) < FLOOR
+def off_topic(question, vector):
+    floor = FLOOR if len(question.split()) < 4 else FLOOR_SENTENCE
+    return float((dense._dense().vectors[512] @ vector).max()) < floor
 
 
 # ---------- follow-up questions ----------

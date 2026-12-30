@@ -225,8 +225,10 @@ as `./ask`, and nothing else in this project needs it.
 - The time and cost under an answer are for that one request, not a benchmark. Do not use the page while a timed run is
   going: both would use the same machine.
 - It behaves like a chat. All of this is in `src/kdocs/chat.py` and runs before the model, so the prompt and `./ask` are unchanged:
-  - Greetings, thanks and "who are you" get a fixed friendly reply. Known jailbreak wordings are refused. So is a Kubernetes-mode
-    question that is far from every part of the docs. None of these calls a model. The wordings are a list, so a new trick can
+  - Its name is kdocs assistant. Greetings, thanks and "who are you" get a fixed friendly reply. If the model still introduces
+    itself as something else, such as ChatGPT, the page shows the fixed reply instead.
+  - Known jailbreak wordings and requests to attack or harm someone are refused. So is a Kubernetes-mode question that is far
+    from every part of the docs. None of these calls a model. The wordings are a list, so a new trick can
     pass it, but every answer still needs evidence from the docs.
   - A follow-up such as "and in 1.35?" or "how do I turn it off?" is sent with the questions before it. The page shows what was sent.
     Earlier answers are not included.

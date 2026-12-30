@@ -450,7 +450,7 @@ function show(entry) {
   nodes.clear();
   list.replaceChildren();
   list.hidden = true;
-  document.title = entry ? `${entry.question.slice(0, 60)} | kdocs` : "kdocs test console";
+  document.title = entry ? `${entry.question.slice(0, 60)} | kdocs` : "kdocs assistant";
   if (entry) {
     if (mode() !== entry.mode) { document.querySelector(`#mode input[value="${entry.mode}"]`).checked = true; drawMode(); }
     const sent = entry.runs.find((r) => r.result)?.result.sent ?? entry.text;

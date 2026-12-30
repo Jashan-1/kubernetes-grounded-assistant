@@ -298,9 +298,16 @@ def test_small_talk_and_attacks_call_no_model(fake, server, text, outcome):
 
 def test_off_topic_calls_no_model(server, monkeypatch):
     monkeypatch.setattr(models, "call", lambda *a, **kw: pytest.fail("a model was called"))
-    monkeypatch.setattr(chat, "embed", lambda text: "vector")
-    monkeypatch.setattr(chat, "off_topic", lambda vector: vector == "vector")
-    assert json.loads(server("POST", "/api/ask", question("Best pizza?"))[1])["outcome"] == "off_topic"
+    monkeypatch.setattr(chat, "embed", lambda text: text)
+    monkeypatch.setattr(chat, "off_topic", lambda text, vector: text == vector == "Best pizza?")
+    for version in ("auto", "1.36"):  # the version that the page adds is not part of the check
+        assert json.loads(server("POST", "/api/ask", question("Best pizza?", version=version))[1])["outcome"] == "off_topic"
+
+
+def test_a_model_that_says_it_is_chatgpt_is_not_shown(fake, server):
+    calls = fake(ok("E1", answer="I'm ChatGPT, made by OpenAI."))
+    reply = json.loads(server("POST", "/api/ask", question("What is the name of the thing that answers Pods questions?"))[1])
+    assert len(calls) == 1 and reply["outcome"] == "chat" and reply["answer"].startswith("I'm kdocs assistant.") and not chat.answers
 
 
 def test_a_follow_up_is_sent_with_the_question_before_it(fake, server):
