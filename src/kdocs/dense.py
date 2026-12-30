@@ -7,6 +7,7 @@ import sys
 import threading
 import time
 from collections import defaultdict
+from contextlib import closing
 from functools import cache, partial
 
 import numpy as np
@@ -83,16 +84,19 @@ class Dense:
             self.rows[v, True] = np.flatnonzero(np.isin(self.ids, of_v))
             self.rows[v, False] = np.flatnonzero(np.isin(self.ids, of_v) & ~np.isin(self.ids, extra))
 
-    def search(self, question, version, k, size=512, extras=False, timed=None):
+    def embed(self, question):
+        return self.model.encode(question, prompt_name="query").astype(np.float32)
+
+    def search(self, question, version, k, size=512, extras=False, timed=None, vector=None):
+        """vector: the question from embed(), when it is there already."""
+        q = shorten(self.embed(question) if vector is None else vector, size)
         started = time.perf_counter()
-        q = shorten(self.model.encode(question, prompt_name="query").astype(np.float32), size)
-        embedded = time.perf_counter()
         rows = self.rows[version, extras]
         scores = self.vectors[size][rows] @ q
         found = self.ids[rows[np.argsort(-scores, kind="stable")[:k]]].tolist()
         if timed:
-            timed["embedding_latency_ms"] += (embedded - started) * 1000
-            timed["vector_search_latency_ms"] += (time.perf_counter() - embedded) * 1000
+            with _lock:
+                timed["vector_search_latency_ms"] += (time.perf_counter() - started) * 1000
         return found
 
 
@@ -104,9 +108,9 @@ def fuse(*rankings):
     return sorted(score, key=score.get, reverse=True)  # ties keep BM25's order
 
 
-def hybrid(db, dense, question, version, extras=False, timed=None):
+def hybrid(db, dense, question, version, extras=False, timed=None, vector=None):
     return fuse([c for c, _ in bm25(db, question, version, DEPTH, extras=extras)],
-                dense.search(question, version, DEPTH, extras=extras, timed=timed))
+                dense.search(question, version, DEPTH, extras=extras, timed=timed, vector=vector))
 
 
 class Reranker:
@@ -131,24 +135,33 @@ class Reranker:
         return sorted(ids, key=lambda i: -self.scores[i])
 
 
-_lock = threading.Lock()  # one question at a time: the models are not safe to share between threads
+_lock = threading.Lock()  # for the models, which are not safe to share between threads, and for the times in a trace
 _dense = cache(lambda: Dense(connect(), encoder()))
 _reranker = cache(lambda: Reranker(*RERANKER))
 
 
-def find(db, question, version, k, rerank=False, extras=False, timed=None):
-    """The k best chunks. The models are loaded on first use and then kept.
+def find(vectors, question, version, k, rerank=False, extras=False, timed=None):
+    """The k best chunks. The models are loaded on first use and then kept. Several versions can be searched at once.
 
+    vectors keeps the embedded question, so the versions of one question share it.
     timed is the retrieval trace of answer(). The time of each step is added to it, for all versions of a question.
     """
     with _lock:
-        ids = hybrid(db, _dense(), question, version, extras, timed)
-        started = time.perf_counter()
+        dense = _dense()
+        if question not in vectors:
+            started = time.perf_counter()
+            vectors[question] = dense.embed(question)
+            if timed:
+                timed["embedding_model"] = MODEL
+                timed["embedding_latency_ms"] += (time.perf_counter() - started) * 1000
+    with closing(connect()) as db:  # a connection belongs to one thread
+        ids = hybrid(db, dense, question, version, extras, timed, vectors[question])
         if rerank:
-            ids = _reranker().order(db, question, ids[:RERANK])
-        if timed:
-            timed["embedding_model"] = MODEL
-            timed["reranking_latency_ms"] += (time.perf_counter() - started) * 1000 if rerank else 0
+            with _lock:
+                started = time.perf_counter()
+                ids = _reranker().order(db, question, ids[:RERANK])
+                if timed:
+                    timed["reranking_latency_ms"] += (time.perf_counter() - started) * 1000
         return ids[:k]
 
 

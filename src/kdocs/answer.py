@@ -268,15 +268,15 @@ def notes(resolved):
     return text
 
 
-def finder(db, search, extras=False, timed=None):
-    """How chunks are ranked: bm25, hybrid, or hybrid+rerank. timed: a retrieval trace that gets the time of each step."""
+def finder(search, extras=False, timed=None):
+    """How the chunks of one question are ranked: bm25, hybrid, or hybrid+rerank. timed: a retrieval trace that gets the time of each step."""
     if search == "bm25":
         return None
     if search not in ("hybrid", "hybrid+rerank"):
         raise ValueError(f"unknown search {search!r}")
     from kdocs import dense  # slow to import, and not needed for BM25 or an uncovered version
 
-    return partial(dense.find, db, rerank=search == "hybrid+rerank", extras=extras, timed=timed)
+    return partial(dense.find, {}, rerank=search == "hybrid+rerank", extras=extras, timed=timed)
 
 
 def answer(db, question, config, purpose="ask"):
@@ -302,7 +302,7 @@ def answer(db, question, config, purpose="ask"):
         "filtered_chunks": 0, "embedding_latency_ms": 0.0, "vector_search_latency_ms": 0.0, "reranking_latency_ms": 0.0,
         "total_retrieval_latency_ms": 0.0}
     trace["chunks"] = search_all(db, question, resolved.versions, k,
-                                 finder(db, config["search"], config.get("extras", False), seen))
+                                 finder(config["search"], config.get("extras", False), seen))
     chunks = load(db, trace["chunks"])
     evidence, ids = show(chunks)
     trace["retrieval_ms"] = (time.perf_counter() - started) * 1000

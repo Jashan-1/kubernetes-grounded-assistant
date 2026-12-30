@@ -120,6 +120,20 @@ def test_hybrid_search_reaches_the_answer_and_keeps_to_the_version(db, fake):
         A.answer(db, QUESTION, CONFIG | {"search": "typo"})
 
 
+def test_a_comparison_embeds_the_question_once(db, monkeypatch):
+    from kdocs import dense
+
+    seen, real = [], dense.Dense.embed
+    monkeypatch.setattr(dense.Dense, "embed", lambda self, q: (seen.append(q), real(self, q))[1])
+    question = "Compare readiness probes in 1.35, 1.36, 1.37 and 1.38"
+    versions = ["1.35", "1.36", "1.37", "1.38"]
+    together = A.search_all(db, question, versions, 8, A.finder("hybrid"))
+    assert seen == [question] and list(together) == versions
+    for v in versions:  # what each version finds alone comes first
+        alone = A.search_all(db, question, [v], 8, A.finder("hybrid"))[v]
+        assert together[v][: len(alone)] == alone
+
+
 def test_every_search_leaves_a_retrieval_trace(db, fake):
     fields = """query_id embedding_model top_k retrieved_chunks filtered_chunks embedding_latency_ms
                 vector_search_latency_ms reranking_latency_ms total_retrieval_latency_ms""".split()

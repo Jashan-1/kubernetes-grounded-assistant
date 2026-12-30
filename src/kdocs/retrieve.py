@@ -3,6 +3,8 @@
 import re
 import shlex
 import sqlite3
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 from typing import NamedTuple
 
 from kdocs.ingest import DB, DOCS, EXAMPLES, NOT_EVIDENCE, ROOT, identifiers
@@ -107,15 +109,25 @@ def same_section(db, cid, version, other):
 
 def search_all(db, question, versions, k, find=None):
     """{version: chunk ids}. For a comparison, each version also gets the sections the others found first."""
-    found = {v: search(db, question, v, k, find) for v in versions}
     if len(versions) == 1:
-        return found
+        return {versions[0]: search(db, question, versions[0], k, find)}
+
+    def found_by(v):
+        with closing(connect()) as own:  # a connection belongs to one thread
+            return search(own, question, v, k, find)
+
+    def twins_of(v):
+        with closing(connect()) as own:
+            return [(other, same_section(own, cid, v, other)) for cid in found[v][: max(1, 2 * k // len(versions))]
+                    for other in versions if other != v]
+
+    with ThreadPoolExecutor(len(versions)) as pool:  # the versions at the same time
+        found = dict(zip(versions, pool.map(found_by, versions)))
+        twins = [pair for pairs in pool.map(twins_of, versions) for pair in pairs]
     result = {v: list(ids) for v, ids in found.items()}
-    for v, ids in found.items():
-        for cid in ids[: max(1, 2 * k // len(versions))]:
-            for other in versions:
-                if other != v and (twin := same_section(db, cid, v, other)) and twin not in result[other]:
-                    result[other].append(twin)
+    for other, twin in twins:
+        if twin and twin not in result[other]:
+            result[other].append(twin)
     return result
 
 
