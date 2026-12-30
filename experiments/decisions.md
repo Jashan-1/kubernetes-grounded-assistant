@@ -846,3 +846,13 @@ those three are goals and not blind predictions:
 | Search p95 | Recall@5 | Precision@5 | MRR@10 | Context precision | Context recall | Faithfulness | Answer correctness |
 |---|---|---|---|---|---|---|---|
 | at most 200 ms | 0.80 | 0.25 | 0.70 | 0.70 | 0.85 | 0.90 | 0.70 |
+
+**The author's targets (2026-12-30).** They replace the proposed ones above. They were set after the run of both versions had started, and before any ragas score or
+search score of that run was seen.
+
+| Search p95 | Recall@5 | Precision@5 | MRR@10 | Context precision | Context recall | Faithfulness | Answer correctness |
+|---|---|---|---|---|---|---|---|
+| at most 200 ms | over 0.85 | at least 0.25 | over 0.80 | over 0.80 | over 0.85 | over 0.90 | over 0.85 |
+
+- The author first wrote over 0.75 for Precision@5 and "20%" for search latency, and changed both, still before seeing a score. 0.75 cannot be reached with these labels: the highest
+  possible value is 0.394, because most questions have only one or two labelled chunks. The 20% did not say of what.
