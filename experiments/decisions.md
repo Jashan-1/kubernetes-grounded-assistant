@@ -879,3 +879,10 @@ search score of that run was seen.
   have, and a quarter of the score is similarity of wording. Answers our judge calls correct get 0.70 (Part 1) and 0.72 (Final) on average, so 0.85 is hard to reach with these short references.
 - ragas counts "I did not find it in the pages I checked" as a claim that needs proof, which can lower the faithfulness of honest answers.
 - One grading pass, so the noise of the grading model itself was not measured. ragas cost $4.48.
+
+## Faster search for comparisons (2026-12-30, the author's rule, written before the change)
+
+For a question about several versions, embed the question once and search the versions at the same time. **Kept only if all 70 questions get exactly the same chunks in the same
+order**, in Part 1 and in Final. Search p95 is reported before and after. No model is called: `experiments/search_time.py`.
+
+`tenant_id` and `cache_hit` are removed from the retrieval trace, because they never changed. The two runs `1230-090644` still have them.

@@ -235,14 +235,12 @@ version is not searched, so it has none.
 | Field | Meaning here |
 |---|---|
 | `query_id` | A new random ID for each question |
-| `tenant_id` | Always `null`: this project has no tenants |
 | `embedding_model` | The local embedding model, or `null` for keyword search alone |
 | `top_k` | Chunks asked for per version |
 | `retrieved_chunks` | Chunks found for all versions together, with the linked files. The version filter comes before the search, so nothing is dropped by it here |
 | `filtered_chunks` | Chunks sent to the model, after text shared by several versions is merged |
 | `embedding_latency_ms`, `vector_search_latency_ms`, `reranking_latency_ms` | Time of each step, for all versions together. Part 1 and Final have no reranker, so theirs is 0 |
 | `total_retrieval_latency_ms` | The whole search. It also holds the keyword search and loading the text, so it is more than the sum of the three |
-| `cache_hit` | Always `false`: searches are not cached |
 
 ## Development
 

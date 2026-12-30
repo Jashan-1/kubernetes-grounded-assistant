@@ -121,8 +121,8 @@ def test_hybrid_search_reaches_the_answer_and_keeps_to_the_version(db, fake):
 
 
 def test_every_search_leaves_a_retrieval_trace(db, fake):
-    fields = """query_id tenant_id embedding_model top_k retrieved_chunks filtered_chunks embedding_latency_ms
-                vector_search_latency_ms reranking_latency_ms total_retrieval_latency_ms cache_hit""".split()
+    fields = """query_id embedding_model top_k retrieved_chunks filtered_chunks embedding_latency_ms
+                vector_search_latency_ms reranking_latency_ms total_retrieval_latency_ms""".split()
     fake(ok("E1"), ok("E1"), ok("E1"))
     one = A.answer(db, QUESTION, CONFIG | {"search": "hybrid"})[1]["retrieval"]
     two = A.answer(db, "Compare readiness probes in 1.35 and 1.38", CONFIG | {"search": "hybrid"})[1]["retrieval"]

@@ -298,9 +298,9 @@ def answer(db, question, config, purpose="ask"):
     k = config["chunks"] if len(resolved.versions) == 1 else config["chunks_multi"]
     # README, "Retrieval trace", says what each field means here
     seen = trace["retrieval"] = {
-        "query_id": str(uuid.uuid4()), "tenant_id": None, "embedding_model": None, "top_k": k, "retrieved_chunks": 0,
+        "query_id": str(uuid.uuid4()), "embedding_model": None, "top_k": k, "retrieved_chunks": 0,
         "filtered_chunks": 0, "embedding_latency_ms": 0.0, "vector_search_latency_ms": 0.0, "reranking_latency_ms": 0.0,
-        "total_retrieval_latency_ms": 0.0, "cache_hit": False}  # there are no tenants and no search cache
+        "total_retrieval_latency_ms": 0.0}
     trace["chunks"] = search_all(db, question, resolved.versions, k,
                                  finder(db, config["search"], config.get("extras", False), seen))
     chunks = load(db, trace["chunks"])
