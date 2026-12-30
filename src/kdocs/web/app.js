@@ -143,10 +143,13 @@ function drawHistory() {
   $("clear").hidden = past.length === 0;
 }
 
-// ---------- answer text: paragraphs, lists, inline code and code blocks only ----------
+// ---------- answer text: paragraphs, lists, bold, inline code and code blocks only ----------
 
 function inline(text) {
-  return text.split(/(`[^`\n]+`)/).filter(Boolean).map((part) => (/^`[^`\n]+`$/.test(part) ? el("code", {}, part.slice(1, -1)) : part));
+  // bold may hold `code`. A path pattern such as **/*.yaml or a sum such as 2**3 is not bold
+  const marked = /((?<![\w*])\*\*(?![\s/*])(?:`[^`\n]+`|[^`*\n])+(?<!\s)\*\*(?![\w*])|`[^`\n]+`)/;
+  return text.split(marked).map((part, n) => (n % 2 === 0 ? part // every second part is a marked one
+    : part[0] === "`" ? el("code", {}, part.slice(1, -1)) : el("strong", {}, inline(part.slice(2, -2))))).filter(Boolean);
 }
 
 function answerNodes(text) {

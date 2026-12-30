@@ -46,7 +46,8 @@ Rules:
 - The decisions file is a diary, oldest first. A later section replaces an earlier one, so "not yet", "not frozen" and
   "comes next" may be out of date. Leave such remarks out unless the question is about that moment.
 - A rule says what would happen. Report a decision only from an excerpt that states the decision.
-- Answer in simple, direct English, in a few sentences. Use only paragraphs, simple lists and `code`.
+- Answer in simple, direct English, in a few sentences. Use only paragraphs, simple lists, `code` and **bold**.
+- Bold the two or three things the reader must not miss: the verdict, a key number with its unit, or a name. Never a whole sentence.
 - The user does not see the excerpts. Name the file instead, and never write IDs."""
 
 
@@ -232,17 +233,22 @@ def columns(chunk, unit):
     return chunk.units[top][2] if top < at else ""
 
 
+def unbacked(out, ids, question):
+    """{number in the answer that no cited line has: up to three excerpts that have it}"""
+    cited = "\n".join(f"{c.file} {c.heading} {columns(c, unit)} {unit[2]}" for c, unit in (ids[i] for i in out.evidence_ids if i in ids))
+    missing = numbers(LEAKED_ID.sub("", out.answer)) - numbers(cited) - numbers(question)
+    holds = {i: missing & numbers(f"{c.file} {c.heading} {unit[2]}") for i, (c, unit) in ids.items()}
+    best = sorted(holds, key=lambda i: -len(holds[i]))  # lines with several of them first
+    return {n: [i for i in best if n in holds[i]][:3] for n in sorted(missing)}
+
+
 def check(out, ids, question):
     """What is wrong with this reply, or None. Every number must be in the evidence it cites."""
     if not out.evidence_ids or not out.answer.strip():
         return "an answer without evidence"
     if unknown := [i for i in out.evidence_ids if i not in ids]:
         return f"unknown evidence IDs {unknown}"
-    cited = "\n".join(f"{c.file} {c.heading} {columns(c, unit)} {unit[2]}" for c, unit in (ids[i] for i in out.evidence_ids))
-    if invented := numbers(LEAKED_ID.sub("", out.answer)) - numbers(cited) - numbers(question):
-        holds = {i: invented & numbers(f"{c.file} {c.heading} {unit[2]}") for i, (c, unit) in ids.items()}
-        best = sorted(holds, key=lambda i: -len(holds[i]))  # lines with several of them first
-        where = {n: [i for i in best if n in holds[i]][:3] for n in sorted(invented)}
+    if where := unbacked(out, ids, question):
         return "these numbers are not in the evidence you cited: " + ", ".join(
             f"{n} (cite {' or '.join(found)} if that is the line you mean, else leave it out)" if found else f"{n} (in no excerpt, leave it out)"
             for n, found in where.items())
@@ -278,7 +284,7 @@ def answer(question):
     messages = [{"role": "system", "content": PROMPT},
                 {"role": "user", "content": f"Excerpts from the repository:\n{evidence}\n\nQuestion: {question}"}]
     deadline, failed = time.monotonic() + TIMEOUT, None
-    for _ in range(2):  # one retry in total, as in ./ask
+    for last in (False, True):  # one retry in total, as in ./ask
         left = deadline - time.monotonic()
         if left < 1:
             break
@@ -299,6 +305,10 @@ def answer(question):
             out.evidence_ids = list(dict.fromkeys(i.strip("[] ") for i in out.evidence_ids))
             if not out.supported:
                 return done(DECLINED, [], "not_supported")
+            if last:  # the model may still forget to cite a line it used, so it is added here, and shown as a source
+                # shortcut: only for 3 digits or more, because a short number is in many lines by chance
+                found = [lines[0] for n, lines in unbacked(out, ids, question).items() if lines and len(n.replace(".", "")) > 2]
+                out.evidence_ids = list(dict.fromkeys(out.evidence_ids + found)) if out.evidence_ids else []
             problem = check(out, ids, question)
             if not problem:
                 picked = [ids[i] for i in out.evidence_ids]

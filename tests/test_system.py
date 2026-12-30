@@ -116,7 +116,19 @@ def test_a_table_row_is_read_with_its_header(fake):
     row = id_of(q, "README.md", "*Part 2 target*")
     fake(ok("The cost target was $114 per 1 million questions, at a p95 of 1,901 ms.", row))
     assert system.answer(q)[2]["outcome"] == "answered"
-    fake(ok("The cost was $229.", row), ok("The cost was $229.", row))  # a number of another row still needs that row
+
+
+def test_a_forgotten_line_is_added_as_a_source_on_the_last_try(fake):
+    q = "Did Part 2 hit the p95 and cost targets? If not, why?"
+    row = id_of(q, "README.md", "*Part 2 target*")
+    fake(ok("P2-6 cost **$229**.", row), ok("P2-6 cost **$229**.", row))
+    _, found, trace = system.answer(q)
+    assert trace["outcome"] == "answered" and len(trace["failures"]) == 1
+    assert any(b"$229" in raw[start:end] for _, raw, start, end, _ in found)
+    for claim in ("It cost $987,654.", "It got 44 correct."):  # in no file, and too short to be sure which line is meant
+        fake(ok(claim, row), ok(claim, row))
+        assert system.answer(q)[2]["outcome"] == "rejected_output"
+    fake(ok("It cost $229."), ok("It cost $229."))  # an answer without any evidence of its own gets none from here
     assert system.answer(q)[2]["outcome"] == "rejected_output"
 
 

@@ -438,7 +438,8 @@ def test_page_builds_no_html_from_text(server):
 def test_script_in_a_question_is_shown_as_text(fake, server, monkeypatch, tmp_path):
     """A real browser asks a question with a script in it, gets one back in the answer, then edits the question."""
     bad = "<script>document.title='hacked'</script><img src=x onerror=\"document.title='hacked'\">"
-    fake(ok("E1", answer=f"- {bad}\n\n{bad}"))
+    plain = "**/*.yaml and **/a/** and 2**3**4 and ** b ** and `**c**` and **d"
+    fake(ok("E1", answer=f"- {bad}\n\n{bad}\n\n**No**, **use `kubectl`** at **3,178 ms** **{bad}**\n\n{plain}"))
     monkeypatch.setitem(web.STATIC, "/", (str(tmp_path / "page.html"), "text/html; charset=utf-8"))
     monkeypatch.setitem(web.STATIC, "/drive.js", (str(tmp_path / "drive.js"), "text/javascript"))
     page = (web.PAGE / "index.html").read_text()
@@ -457,7 +458,9 @@ def test_script_in_a_question_is_shown_as_text(fake, server, monkeypatch, tmp_pa
     thread, right = dom.split('id="thread"', 1)[1].split('id="dock"', 1)
     assert "Sources for this answer" in right and "Sources for this answer" not in thread  # beside the answer, not below it
     assert '<p class="bubble">edited probes' in thread and right.count('class="sources"') == 1 and dom.count('title="probes') == 1
-    assert thread.count("&lt;script&gt;document.title") >= 3
+    assert thread.count("&lt;script&gt;document.title") >= 4
+    assert "<p><strong>No</strong>, <strong>use <code>kubectl</code></strong> at <strong>3,178 ms</strong> <strong>&lt;script" in thread
+    assert "<p>**/*.yaml and **/a/** and 2**3**4 and ** b ** and <code>**c**</code> and **d" in thread
     assert "<script" not in thread and "<img" not in thread and "<title>hacked" not in dom
 
 
