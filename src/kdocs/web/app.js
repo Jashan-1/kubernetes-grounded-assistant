@@ -57,14 +57,17 @@ const dollars = (cost) => (cost ? `$${cost.toFixed(6)}` : "$0");
 const place = (s) => (s.first === s.last ? `L${s.first}` : `L${s.first}-L${s.last}`);
 const phone = () => matchMedia("(max-width: 760px)").matches;
 
-function copyButton(label, text) {
-  const node = button(label, async () => {
+const iconButton = (label, name, onclick, props) => el("button", { type: "button", class: "icon", "aria-label": label, title: label, onclick, ...props }, icon(name));
+
+function copyButton(label, text, small) { // small: an icon instead of the words
+  const copy = async () => {
     let done = "Copied";
     try { await navigator.clipboard.writeText(text); } catch { done = "The browser blocked copying"; }
-    node.textContent = done;
+    node.replaceChildren(small && done === "Copied" ? icon("check") : done);
     say(done);
-    setTimeout(() => { node.textContent = label; }, 1600);
-  });
+    setTimeout(() => { node.replaceChildren(small ? icon("copy") : label); }, 1600);
+  };
+  const node = small ? iconButton(label, "copy", copy) : button(label, copy);
   return node;
 }
 
@@ -269,7 +272,7 @@ function meta(run) {
 }
 
 function tools(entry, run) {
-  const copy = copyButton("Copy answer", run.result.answer);
+  const copy = copyButton("Copy answer", run.result.answer, true);
   if (entry.mode !== "kubernetes") return el("div", { class: "tools" }, copy);
   const raw = el("pre", { class: "raw", tabindex: "0", hidden: true }, run.result.raw);
   const toggle = button("Raw JSON", () => { raw.hidden = !raw.hidden; toggle.setAttribute("aria-expanded", String(!raw.hidden)); });
@@ -331,7 +334,7 @@ function placeSources() { // beside the answer, or below it when the window is n
 function asked(entry) {
   const box = el("div", { class: "asked" });
   const read = () => box.replaceChildren(el("p", { class: "bubble" }, entry.question), el("div", { class: "tools" },
-    copyButton("Copy question", entry.question), el("button", { type: "button", class: "link again", disabled: busy, onclick: edit }, "Edit question")));
+    copyButton("Copy question", entry.question, true), iconButton("Edit question", "edit", edit, { class: "icon again", disabled: busy })));
   const cancel = () => { read(); box.querySelector(".again").focus(); };
   const edit = () => {
     const text = el("textarea", { rows: "2", maxlength: info?.max_question, "aria-label": "Edit your question" });
