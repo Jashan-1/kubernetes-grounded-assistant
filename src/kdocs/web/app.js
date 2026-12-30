@@ -296,14 +296,14 @@ const label = (name) => info?.configs.find((c) => c.name === name)?.label ?? nam
 function meta(run) {
   const r = run.result;
   return el("p", { class: "meta" },
-    el("span", {}, r.model ?? "No model called"),
+    el("span", {}, r.reused ? "Reused from an earlier answer" : r.model ?? "No model called"),
     r.config && el("span", {}, `Config: ${label(r.config)}`),
     el("span", {}, `This request: ${seconds(r.ms)}, ${dollars(r.cost)}${r.loaded_model ? ", with the search model loading" : ""}`));
 }
 
 function tools(entry, run) {
   const copy = copyButton("Copy answer", run.result.answer, true);
-  if (entry.mode !== "kubernetes") return el("div", { class: "tools" }, copy);
+  if (!run.result.raw) return el("div", { class: "tools" }, copy);
   const raw = el("pre", { class: "raw", tabindex: "0", hidden: true }, run.result.raw);
   const toggle = button("Raw JSON", () => { raw.hidden = !raw.hidden; toggle.setAttribute("aria-expanded", String(!raw.hidden)); });
   toggle.setAttribute("aria-expanded", "false");
@@ -378,7 +378,7 @@ function asked(entry) {
     });
     form.addEventListener("submit", (e) => {
       e.preventDefault();
-      if (!busy && info && text.value.trim()) send(text.value, entry.mode, entry.version, entry.runs.map((r) => r.config));
+      if (!busy && info && text.value.trim()) send(text.value, entry.mode, entry.version, entry.runs.map((r) => r.config), entry.after);
     });
     box.replaceChildren(form);
     text.focus();
@@ -403,7 +403,7 @@ function runNode(entry, run) {
   const r = run.result;
   const why = DECLINED[r.outcome]?.[entry.mode];
   return el("section", { class: "run" }, title, el("div", { class: "answer" }, answerNodes(r.answer)), why && el("p", { class: "why" }, why),
-    meta(run), tools(entry, run), entry.mode === "kubernetes" && check(entry, run));
+    meta(run), tools(entry, run), r.raw && check(entry, run));
 }
 
 function pick(entry) {
@@ -416,6 +416,27 @@ function pick(entry) {
 // ---------- the page ----------
 
 const mode = () => document.querySelector("#mode input:checked").value;
+
+// ---------- the conversation: each question knows the one it was asked after ----------
+
+const before = (entry) => past.find((e) => e.id === entry.after);
+
+function previous(entry) { // what the last real question was sent as. Small talk in between does not count
+  let e = before(entry);
+  while (e && ["chat", "blocked", "off_topic"].includes(e.runs[0].result?.outcome)) e = before(e);
+  return e && (e.runs.find((r) => r.result)?.result.sent ?? e.text);
+}
+
+function earlier(entry) {
+  const turns = [];
+  for (let e = before(entry); e; e = before(e)) turns.unshift(e);
+  return turns.map((e) => {
+    const run = e.runs.findLast((r) => r.result);
+    return el("section", { class: "earlier" }, el("p", { class: "bubble" }, e.question),
+      run && el("div", { class: "answer" }, answerNodes(run.result.answer)),
+      run?.result.sources.length > 0 && button("Open with its sources", () => go(e)));
+  });
+}
 
 function show(entry) {
   if (!$("panel").hidden) { opener = null; closePanel(); }
@@ -430,7 +451,7 @@ function show(entry) {
     const sent = entry.runs.find((r) => r.result)?.result.sent ?? entry.text;
     for (const run of entry.runs) nodes.set(run, runNode(entry, run));
     $("thread").replaceChildren(el("div", { class: entry.runs.length > 1 ? "column two" : "column" },
-      asked(entry), sent !== entry.question && el("p", { class: "sent" }, `Sent as: ${sent}`),
+      earlier(entry), asked(entry), sent !== entry.question && el("p", { class: "sent" }, `Sent as: ${sent}`),
       el("div", { class: "runs" }, entry.choose ? pick(entry) : [...nodes.values()])));
     if (!entry.choose) for (const run of entry.runs) addSources(entry, run);
   } else {
@@ -438,7 +459,8 @@ function show(entry) {
       el("ul", {}, EXAMPLES[mode()].map((q) => el("li", {}, el("button", { type: "button", disabled: busy, onclick: () => ask(q) }, q)))))));
   }
   placeSources();
-  $("thread").scrollTop = scrolls.get(entry) ?? 0;
+  const thread = $("thread"), at = entry?.after && thread.querySelector(".asked").getBoundingClientRect().top - thread.getBoundingClientRect().top + thread.scrollTop - 16;
+  thread.scrollTop = scrolls.get(entry) ?? at ?? 0;
   drawHistory();
 }
 
@@ -453,12 +475,13 @@ function redraw(entry, run) {
 function ask(question) {
   const isK8s = mode() === "kubernetes";
   const compare = isK8s && info.compare && $("compare").checked;
-  send(question, mode(), isK8s ? $("version").value : "auto", compare ? ["part1", "final"] : [isK8s ? $("config").value : null]);
+  send(question, mode(), isK8s ? $("version").value : "auto", compare ? ["part1", "final"] : [isK8s ? $("config").value : null],
+    current?.mode === mode() ? current.id : undefined);
 }
 
-function send(question, where, version, names) {
+function send(question, where, version, names, after) {
   const entry = { id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, at: new Date().toISOString(), mode: where,
-    question, text: question, version, choose: null, runs: names.map((config) => ({ config, state: "queued" })) };
+    question, text: question, version, after, choose: null, runs: names.map((config) => ({ config, state: "queued" })) };
   past.unshift(entry);
   work(entry);
 }
@@ -477,7 +500,8 @@ async function work(entry) {
     Object.assign(run, { state: "waiting", since: Date.now() });
     redraw(entry, run);
     save();
-    const reply = await api("/api/ask", { mode: entry.mode, question: entry.text, version: entry.version, config: run.config });
+    const reply = await api("/api/ask", { mode: entry.mode, question: entry.text, version: entry.version, config: run.config,
+      previous: entry.text === entry.question ? previous(entry) : undefined }); // a chosen wording already holds the earlier questions
     if (reply.choose) {
       entry.choose = reply.choose;
       for (const r of entry.runs) r.state = "queued";

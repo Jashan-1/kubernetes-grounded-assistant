@@ -13,6 +13,7 @@ import shlex
 import subprocess
 import sys
 import threading
+import time
 import webbrowser
 from contextlib import closing
 from datetime import datetime, timezone
@@ -20,7 +21,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import quote as urlquote
 
-from kdocs import dense, models, system
+from kdocs import chat, dense, models, system
 from kdocs.answer import KEY, PROMPTS, ProviderError, answer, load_config, quote_spans, raw_file, show
 from kdocs.evaluate import commit
 from kdocs.ingest import DB, MANIFEST, MERMAID, ROOT, VERSIONS
@@ -47,6 +48,7 @@ DIAGRAM_POLICY = ("sandbox allow-scripts; default-src 'none'; script-src 'self';
 CHECKS = ROOT / "manual_checks.jsonl"
 PARTS = {"part1": "Part 1", "final": "Part 2"}  # the only configs the page offers
 MAX_QUESTION, MAX_NOTE, MAX_BODY = 2000, 1000, 400_000
+MAX_CONTEXT = (chat.TURNS + 1) * (MAX_QUESTION + 100)  # the earlier questions of a follow-up
 AROUND = 40  # lines shown before and after a quote in the source panel
 # more than any one question can use, both tries included, so a question can never pass the spending limit
 WORST = {"input": 60_000, "cached": 0, "cache_write": 0, "output": 4000}
@@ -233,6 +235,21 @@ def explain(e, model, search):
                    "The details are in the terminal where ./ui is running.", 500)
 
 
+def since(started):
+    return (time.perf_counter() - started) * 1000
+
+
+def said(text, outcome, question, started):
+    """A reply that needed no model."""
+    return {"answer": text, "outcome": outcome, "sent": question, "config": None, "model": None, "sources": [],
+            "ms": since(started), "cost": 0}
+
+
+def again(reply, started):
+    """An earlier answer, with the time of this request. "sent" stays the question it was written for."""
+    return reply | {"ms": since(started), "cost": 0, "loaded_model": False, "reused": True}
+
+
 def ask_kubernetes(question, config_name, version):
     if config_name not in {c["name"] for c in configs()}:
         raise Problem("config", "That config does not exist any more.", "Reload the page and choose another one.")
@@ -242,32 +259,53 @@ def ask_kubernetes(question, config_name, version):
     if choices:
         return {"choose": choices, "picked": version}
     config = load_config(config_name)
-    check_budget(config["model"])
+    started = time.perf_counter()
     cold = config["search"] != "bm25" and not warm()
+    key = ("kubernetes", config_name, resolve(sent))
     try:
+        vector = chat.embed(sent) if config["search"] != "bm25" else None
+        if vector is not None and chat.off_topic(vector):
+            return said(chat.OFF_TOPIC.format(about=chat.ABOUT["kubernetes"]), "off_topic", sent, started) | {"loaded_model": cold}
+        if known := chat.recall(key, sent, vector):
+            return again(known, started)
+        check_budget(config["model"])
+        before = since(started)
         with closing(connect()) as db:
             result, trace = answer(db, sent, config, purpose="ui")
             sources = kubernetes_sources(db, trace) if result["quotes"] else []
+    except Problem:
+        raise
     except Exception as e:
         raise explain(e, config["model"], config["search"]) from e
-    return {"answer": result["answer"], "outcome": trace["outcome"], "sources": sources, "sent": sent,
+    reply = {"answer": result["answer"], "outcome": trace["outcome"], "sources": sources, "sent": sent,
             "config": config_name, "model": trace["calls"][-1]["model"] if trace["calls"] else None,
-            "ms": trace["total_ms"], "cost": trace["cost"], "loaded_model": cold and warm(), "git_commit": commit(),
+            "ms": before + trace["total_ms"], "cost": trace["cost"], "loaded_model": cold and warm(), "git_commit": commit(),
             "raw": json.dumps(result, ensure_ascii=False, indent=2), "command": command(sent, config_name)}
+    chat.remember(key, sent, vector, reply)
+    return reply
 
 
 def ask_system(question):
-    check_budget(system.MODEL)
+    started = time.perf_counter()
     try:
+        key = ("system", system.git("rev-parse", "HEAD"))  # a new commit can change the answer
+        vector = chat.embed(question) if warm() else None  # not worth loading the search model for
+        if known := chat.recall(key, question, vector):
+            return again(known, started)
+        check_budget(system.MODEL)
         text, spans, trace = system.answer(question)
+    except Problem:
+        raise
     except Exception as e:
         raise explain(e, system.MODEL, None) from e
     sha = trace["commit"]
     repo = own_repo(sha)
-    return {"answer": text, "outcome": trace["outcome"], "sent": question, "config": None, "ms": trace["total_ms"],
+    reply = {"answer": text, "outcome": trace["outcome"], "sent": question, "config": None, "ms": trace["total_ms"],
             "cost": trace["cost"], "model": trace["calls"][-1]["model"] if trace["calls"] else None,
             "git_commit": sha[:7], "pushed": bool(repo),
             "sources": [source(file, raw, start, end, sha[:7], heading, repo, sha) for file, raw, start, end, heading in spans]}
+    chat.remember(key, question, vector, reply)
+    return reply
 
 
 def ask(body):
@@ -278,12 +316,19 @@ def ask(body):
         raise Problem("request", f"The question is longer than {MAX_QUESTION:,} characters.", "Shorten it, then send it.")
     if body.get("mode") not in ("kubernetes", "system"):
         raise Problem("request", "The page sent an unknown mode.", "Reload the page.")
+    previous = body.get("previous")
+    if previous is not None and (not isinstance(previous, str) or len(previous) > MAX_CONTEXT):
+        raise Problem("request", "The earlier questions could not be read.", "Press New question, then ask again.")
+    started = time.perf_counter()
+    sent = chat.with_previous(question, previous)
+    if reply := chat.canned(question, body["mode"]) or chat.canned(sent, body["mode"]):
+        return said(*reply, question, started)
     if not _paid.acquire(blocking=False):
         raise Problem("busy", "Another question is still being answered.", "Send this one when it has finished.", 409)
     try:
         if body["mode"] == "system":
-            return ask_system(question)
-        return ask_kubernetes(question, body.get("config"), body.get("version", "auto"))
+            return ask_system(sent)
+        return ask_kubernetes(sent, body.get("config"), body.get("version", "auto"))
     finally:
         _paid.release()
 

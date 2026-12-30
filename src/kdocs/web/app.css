@@ -81,6 +81,8 @@ body[data-side="closed"] #thread { margin-top: 3.5rem; padding-top: 0.5rem; } /*
 .asked form { max-width: 36rem; margin-left: auto; }
 .asked textarea { display: block; width: 100%; min-height: 4.5rem; max-height: 16rem; field-sizing: content; padding: 0.75rem 1.125rem; border: 1px solid var(--edge); border-radius: 1.25rem; background: var(--raised); resize: vertical; }
 .asked form .tools { align-items: center; margin-top: 0.5rem; }
+.earlier { margin-bottom: 2rem; padding-bottom: 1.5rem; border-bottom: 1px solid var(--edge); }
+.earlier .answer { margin-top: 1rem; }
 .quiet { color: var(--faded); }
 .sent { margin: 0.375rem 0 0 auto; width: fit-content; max-width: min(85%, 36rem); font-size: 0.9375rem; color: var(--faded); overflow-wrap: anywhere; }
 .runs { display: grid; gap: 2.5rem; margin-top: 2rem; }

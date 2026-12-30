@@ -224,6 +224,15 @@ as `./ask`, and nothing else in this project needs it.
   `experiments/spend.csv` with the purpose `ui`, and a question that could take the total above $25 is refused.
 - The time and cost under an answer are for that one request, not a benchmark. Do not use the page while a timed run is
   going: both would use the same machine.
+- It behaves like a chat. All of this is in `src/kdocs/chat.py` and runs before the model, so the prompt and `./ask` are unchanged:
+  - Greetings, thanks and "who are you" get a fixed friendly reply. Known jailbreak wordings are refused. So is a Kubernetes-mode
+    question that is far from every part of the docs. None of these calls a model. The wordings are a list, so a new trick can
+    pass it, but every answer still needs evidence from the docs.
+  - A follow-up such as "and in 1.35?" or "how do I turn it off?" is sent with the questions before it. The page shows what was sent.
+    Earlier answers are not included.
+  - A reworded question that was already answered gets the same answer again, without a model call. Similarity alone is not enough,
+    because "when should I use X" and "when should I not use X" are 0.95 similar, so the words that carry meaning must match too.
+    A related or opposite question is therefore always answered anew. Answers are kept in memory until `./ui` stops.
 - The page offers two setups: **Part 1** (`configs/part1.toml`) and **Part 2**, which is the final version (`configs/final.toml`).
 - Each past question has its own address, so a reload keeps it open and the browser's Back button works.
 - Past questions stay in the browser. "Your check" saves to `manual_checks.jsonl`, which git ignores. These checks are
@@ -261,7 +270,7 @@ uv run python -m kdocs.evaluate --config draft \
 | `src/kdocs/answer.py`, `models.py` | Prompt, quotes, model calls, prices, spend |
 | `src/kdocs/evaluate.py`, `judge.py`, `retrieval.py`, `check_questions.py` | Logged runs, scoring, search experiments, question checks |
 | `src/kdocs/ragas_scores.py` | Scores of a run from ragas, which is not installed with the project |
-| `src/kdocs/web.py`, `web/`, `system.py` | The test console: its server, its page, and the answers about this project |
+| `src/kdocs/web.py`, `web/`, `chat.py`, `system.py` | The test console: its server, its page, its chat rules, and the answers about this project |
 | `experiments/*.py`, `grade`, `grading/` | Scripts for single experiments, and the page for grading by hand |
 | `configs/` | One file per setup. Choose one with `./ask --config <name>` |
 
