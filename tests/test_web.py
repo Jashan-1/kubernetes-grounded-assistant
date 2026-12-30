@@ -380,6 +380,30 @@ def test_script_in_a_question_is_shown_as_text(fake, server, monkeypatch, tmp_pa
     assert "<script" not in thread and "<img" not in thread and "<title>hacked" not in dom
 
 
+@pytest.mark.skipif(not Path(CHROME).exists(), reason="needs Chrome")
+def test_a_reload_keeps_the_page_and_back_closes_the_source(fake, server, monkeypatch, tmp_path):
+    fake(ok("E1"))
+    monkeypatch.setitem(web.STATIC, "/", (str(tmp_path / "page.html"), "text/html; charset=utf-8"))
+    monkeypatch.setitem(web.STATIC, "/drive.js", (str(tmp_path / "drive.js"), "text/javascript"))
+    page = (web.PAGE / "index.html").read_text()
+    (tmp_path / "page.html").write_text(page.replace("</head>", '<script src="/drive.js" defer></script></head>'))
+    (tmp_path / "drive.js").write_text("""
+        const when = (ready, then) => { const t = setInterval(() => { if (ready()) { clearInterval(t); then(); } }, 20); };
+        const note = (name) => { document.body.dataset[name] = [Boolean(current), !$("panel").hidden, document.body.dataset.side, $("question").value]; };
+        if (!sessionStorage.again) when(() => info, () => { ask("probes"); when(() => !busy, () => {
+          document.querySelector("[data-at]").click();
+          $("side-close").click();
+          $("question").value = "a draft";
+          grow();
+          sessionStorage.again = 1;
+          location.reload();
+        }); });
+        else when(() => info && current, () => { note("reloaded"); history.back(); when(() => $("panel").hidden, () => note("back")); });""")
+    dom = subprocess.run([CHROME, "--headless", "--disable-gpu", f"--user-data-dir={tmp_path / 'chrome'}", "--virtual-time-budget=8000", "--window-size=1400,900",
+                          "--dump-dom", f"http://127.0.0.1:{server.port}/"], capture_output=True, text=True, timeout=60).stdout
+    assert 'data-reloaded="true,true,closed,a draft"' in dom and 'data-back="true,false,closed,a draft"' in dom
+
+
 # ---------- checks made by hand ----------
 
 

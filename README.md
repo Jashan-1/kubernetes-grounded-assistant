@@ -224,6 +224,7 @@ as `./ask`, and nothing else in this project needs it.
   `experiments/spend.csv` with the purpose `ui`, and a question that could take the total above $25 is refused.
 - The time and cost under an answer are for that one request, not a benchmark. Do not use the page while a timed run is
   going: both would use the same machine.
+- Each past question has its own address, so a reload keeps it open and the browser's Back button works.
 - Past questions stay in the browser. "Your check" saves to `manual_checks.jsonl`, which git ignores. These checks are
   separate from the official hand grades.
 

@@ -26,6 +26,7 @@ let busy = false;
 let opener = null; // the card button that opened the panel
 let sideBefore = null;
 const nodes = new Map(); // run -> its element on screen
+const scrolls = new Map(); // question -> how far it was scrolled
 const beside = matchMedia("(min-width: 900px)"); // room for the sources to the right of the answer
 const list = $("sources"); // kept here because it moves in and out of the thread
 
@@ -100,13 +101,41 @@ function save() {
   $("storage-note").hidden = past.length === 0 || kept > 0;
 }
 
+// ---------- where you are: #question, or #question/run/source with a source open ----------
+
+function visit(path, how = "pushState") {
+  if (location.hash.slice(1) === path) return;
+  history[how](how === "pushState" ? { panel: path.includes("/") } : history.state, "", path ? `#${path}` : location.pathname);
+}
+
+function go(entry) { show(entry); visit(entry?.id ?? ""); }
+
+function restore() { // after a reload, Back or Forward
+  const path = location.hash.slice(1), id = path.split("/")[0];
+  const entry = past.find((e) => e.id === id) ?? null;
+  if (id && !entry) history.replaceState(null, "", location.pathname); // it was cleared
+  if (entry !== current) show(entry);
+  const open = [...list.querySelectorAll("[data-at]")].find((b) => b.dataset.at === path);
+  if (open) open.click(); else closePanel();
+}
+
+function leavePanel() {
+  if (history.state?.panel) return history.back(); // restore() then closes it
+  visit(current?.id ?? "", "replaceState");
+  closePanel();
+}
+
+function keepSettings() {
+  store.set("settings", { mode: mode(), version: $("version").value, config: $("config").value, compare: $("compare").checked });
+}
+
 function drawHistory() {
   const wanted = $("search").value.trim().toLowerCase();
   const groups = [["kubernetes", "Kubernetes docs"], ["system", "This system"]].map(([mode, title]) => {
     const found = past.filter((e) => e.mode === mode && e.question.toLowerCase().includes(wanted));
     return found.length > 0 && [el("h2", {}, title), ...found.map((e) => el("button", {
       type: "button", title: e.question, "aria-current": e === current && "page",
-      onclick: () => { show(e); if (phone()) side(false); },
+      onclick: () => { go(e); if (phone()) side(false); },
     }, e.question))];
   }).filter(Boolean);
   $("history").replaceChildren(...(groups.length ? groups.flat() : [el("p", {}, wanted ? "No past question matches." : "Your questions will be listed here.")]));
@@ -180,16 +209,17 @@ function sourceTools(source) {
     copyButton("Copy quote", source.text));
 }
 
-function card(source, n) {
-  const open = el("button", { type: "button", "aria-expanded": "false", "aria-controls": "panel",
+function card(source, n, at) {
+  const open = el("button", { type: "button", "data-at": at, "aria-expanded": "false", "aria-controls": "panel",
     "aria-label": `Source ${n}, ${place(source)} of ${source.file}. Show more of the file` }, place(source));
   const node = el("li", { class: "card" },
     el("div", { class: "place" }, el("span", { class: "n" }, String(n)),
       el("div", { class: "spot" }, open, el("span", { class: "badge" }, source.badge)), where(source)),
     strip(source, PEEK), sourceTools(source));
-  open.addEventListener("click", () => openPanel(source, open));
+  const read = () => { if (at) visit(at, $("panel").hidden ? "pushState" : "replaceState"); openPanel(source, open); };
+  open.addEventListener("click", read);
   node.addEventListener("click", (e) => {
-    if (!e.target.closest("a, button") && getSelection().isCollapsed) openPanel(source, open);
+    if (!e.target.closest("a, button") && getSelection().isCollapsed) read();
   });
   return node;
 }
@@ -236,8 +266,8 @@ function openPanel(source, from) {
   const toQuote = () => { lines.scrollTop = Math.max(0, lines.querySelector(".q").offsetTop - lines.clientHeight / 4); };
   const drawings = (source.drawings ?? []).map((d) => drawn(d, toQuote)); // answers saved before this existed have none
   const wide = el("button", { type: "button", class: "icon widen", "aria-label": "Wider panel", "aria-pressed": String(panel.hasAttribute("data-wide")),
-    onclick: () => { wide.setAttribute("aria-pressed", String(panel.toggleAttribute("data-wide"))); } }, icon("wide"));
-  const back = el("button", { type: "button", class: "back", onclick: closePanel }, icon("back"), "Back to the sources");
+    onclick: () => { const on = panel.toggleAttribute("data-wide"); wide.setAttribute("aria-pressed", String(on)); store.set("wide", on); } }, icon("wide"));
+  const back = el("button", { type: "button", class: "back", onclick: leavePanel }, icon("back"), "Back to the sources");
   panel.replaceChildren(el("header", {},
     el("div", { class: "bar" }, back, wide),
     el("div", { class: "spot" }, el("strong", {}, place(source)), el("span", { class: "badge" }, source.badge)),
@@ -284,7 +314,7 @@ function sources(entry, run) {
   const about = entry.mode === "kubernetes" ? "They support the answer as a whole, not one sentence each."
     : `They support the answer as a whole, not one sentence each. Read from commit ${run.result.git_commit}.`;
   return el("section", { class: "sources" }, entry.runs.length > 1 && el("h2", {}, label(run.config)), el("h3", {}, "Sources for this answer"), el("p", {}, about),
-    el("ol", {}, run.result.sources.map((s, n) => card(s, n + 1))));
+    el("ol", {}, run.result.sources.map((s, n) => card(s, n + 1, `${entry.id}/${entry.runs.indexOf(run)}/${n + 1}`))));
 }
 
 function check(entry, run) {
@@ -303,6 +333,7 @@ function check(entry, run) {
     el("fieldset", {}, el("legend", { class: "unseen" }, "Is the answer correct?"), choice("verdict", [["correct", "Correct"], ["partly", "Partly"], ["wrong", "Wrong"]])),
     run.result.sources.length > 0 && el("fieldset", {}, el("legend", {}, "Do the quotes prove it?"), choice("proven", [["yes", "Yes"], ["no", "No"]])),
     note, el("button", { class: "solid" }, "Save check"), status);
+  form.addEventListener("change", save); // an unfinished check is still here after a reload
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     if (!kept.verdict) { status.textContent = "Choose Correct, Partly or Wrong first"; return; }
@@ -388,6 +419,7 @@ const mode = () => document.querySelector("#mode input:checked").value;
 
 function show(entry) {
   if (!$("panel").hidden) { opener = null; closePanel(); }
+  if (current) scrolls.set(current, $("thread").scrollTop);
   current = entry;
   nodes.clear();
   list.replaceChildren();
@@ -406,7 +438,7 @@ function show(entry) {
       el("ul", {}, EXAMPLES[mode()].map((q) => el("li", {}, el("button", { type: "button", disabled: busy, onclick: () => ask(q) }, q)))))));
   }
   placeSources();
-  $("thread").scrollTop = 0;
+  $("thread").scrollTop = scrolls.get(entry) ?? 0;
   drawHistory();
 }
 
@@ -438,7 +470,7 @@ async function work(entry) {
   for (const run of entry.runs) if (run.state === "error") run.state = "queued";
   if (entry.runs[0].state === "queued") entry.runs[0].state = "waiting";
   entry.runs[0].since = Date.now();
-  show(entry);
+  go(entry);
   say("Working on the answer.");
   for (const run of entry.runs) {
     if (run.state === "done") continue;
@@ -468,7 +500,7 @@ async function work(entry) {
 function forget(entry) {
   past.splice(past.indexOf(entry), 1);
   save();
-  show(null);
+  go(null);
 }
 
 function countChecks(n) {
@@ -484,7 +516,7 @@ function drawMode() {
 }
 
 function ready() { $("send").disabled = busy || !info || !$("question").value.trim(); }
-function grow() { const q = $("question"); q.style.height = "auto"; q.style.height = `${q.scrollHeight}px`; ready(); }
+function grow() { const q = $("question"); q.style.height = "auto"; q.style.height = `${q.scrollHeight}px`; store.set("draft", q.value); ready(); }
 
 function cover() { // on a phone the sidebar and the panel lie on top, so what is below cannot be reached
   const panel = !$("panel").hidden, open = document.body.dataset.side !== "closed";
@@ -513,10 +545,11 @@ $("question").addEventListener("keydown", (e) => {
 });
 $("mode").addEventListener("change", () => { drawMode(); if (!current) show(null); });
 $("compare").addEventListener("change", () => { $("config").disabled = $("compare").checked; });
+$("composer").addEventListener("change", keepSettings);
 $("search").addEventListener("input", drawHistory);
-$("new").addEventListener("click", () => { show(null); if (phone()) side(false); $("question").focus(); });
-$("side-close").addEventListener("click", () => { side(false); $("side-open").focus(); });
-$("side-open").addEventListener("click", () => { sideBefore = null; side(true); $("side-close").focus(); });
+$("new").addEventListener("click", () => { go(null); if (phone()) side(false); $("question").focus(); });
+$("side-close").addEventListener("click", () => { side(false); if (!phone()) store.set("side", false); $("side-open").focus(); });
+$("side-open").addEventListener("click", () => { sideBefore = null; side(true); if (!phone()) store.set("side", true); $("side-close").focus(); });
 $("shade").addEventListener("click", () => side(false));
 const unsure = () => { $("clear").removeAttribute("data-sure"); $("clear").textContent = "Clear history"; };
 $("clear").addEventListener("click", () => {
@@ -525,16 +558,17 @@ $("clear").addEventListener("click", () => {
   unsure();
   past = busy && current ? [current] : []; // a question that is still running stays
   save();
-  if (!busy) show(null); else drawHistory();
+  if (!busy) go(null); else drawHistory();
 });
 $("clear").addEventListener("blur", unsure);
 document.addEventListener("keydown", (e) => {
   if (e.key !== "Escape") return;
-  if (!$("panel").hidden) closePanel();
+  if (!$("panel").hidden) leavePanel();
   else if (phone() && document.body.dataset.side !== "closed") { side(false); $("side-open").focus(); }
 });
 beside.addEventListener("change", placeSources);
-matchMedia("(max-width: 760px)").addEventListener("change", (e) => side(!e.matches));
+matchMedia("(max-width: 760px)").addEventListener("change", (e) => side(!e.matches && store.get("side") !== false));
+addEventListener("popstate", restore);
 
 function theme(name) {
   if (name) document.documentElement.dataset.theme = name;
@@ -551,7 +585,10 @@ setInterval(() => document.querySelectorAll("[data-since]").forEach((n) => { n.t
 
 async function start() {
   theme(store.get("theme"));
-  side(!phone());
+  side(!phone() && store.get("side") !== false);
+  $("panel").toggleAttribute("data-wide", store.get("wide") === true);
+  const kept = store.get("settings") ?? {};
+  if (kept.mode === "system") document.querySelector('#mode input[value="system"]').checked = true;
   drawMode();
   show(null);
   const state = await api("/api/state");
@@ -564,9 +601,14 @@ async function start() {
   $("version").replaceChildren(el("option", { value: "auto" }, "Auto version"), ...info.versions.map((v) => el("option", { value: v }, v)));
   $("config").replaceChildren(...info.configs.map((c) => el("option", { value: c.name, title: `${c.model}, ${c.chunks} chunks` }, `${c.label}, ${c.model}`)));
   if (info.default_config) $("config").value = info.default_config;
+  if (info.configs.some((c) => c.name === kept.config)) $("config").value = kept.config;
+  if (info.versions.includes(kept.version)) $("version").value = kept.version;
+  $("compare").checked = $("config").disabled = info.compare && kept.compare === true;
+  $("question").value = store.get("draft") ?? "";
   countChecks(info.checks);
   drawMode();
   grow();
   if (!phone()) $("question").focus();
+  if (location.hash) restore();
 }
 start();
