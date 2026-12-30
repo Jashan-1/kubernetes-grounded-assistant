@@ -77,7 +77,7 @@ body[data-side="closed"] #thread { margin-top: 3.5rem; padding-top: 0.5rem; } /*
 .column { max-width: 46rem; margin: 0 auto; }
 .column.two { max-width: 84rem; }
 .bubble { width: fit-content; max-width: min(85%, 36rem); margin: 0 0 0 auto; padding: 0.75rem 1.125rem; border-radius: 1.25rem 1.25rem 0.25rem 1.25rem; background: var(--ledger); white-space: pre-wrap; overflow-wrap: anywhere; }
-.asked .tools { justify-content: flex-end; }
+.asked .tools, .bubble + .tools { justify-content: flex-end; }
 .asked form { max-width: 36rem; margin-left: auto; }
 .asked textarea { display: block; width: 100%; min-height: 4.5rem; max-height: 16rem; field-sizing: content; padding: 0.75rem 1.125rem; border: 1px solid var(--edge); border-radius: 1.25rem; background: var(--raised); resize: vertical; }
 .asked form .tools { align-items: center; margin-top: 0.5rem; }

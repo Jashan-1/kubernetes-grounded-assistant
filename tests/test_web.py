@@ -343,6 +343,8 @@ def test_a_conversation_in_a_browser(fake, server, monkeypatch, tmp_path):
                           "--dump-dom", f"http://127.0.0.1:{server.port}/"], capture_output=True, text=True, timeout=60).stdout
     thread = dom.split('id="thread"', 1)[1].split('id="dock"', 1)[0]
     assert thread.count('class="earlier"') == 2 and thread.count('class="asked"') == 1 and "Glad to help!" in thread
+    # an earlier question keeps its model, time and cost, and can still be copied
+    assert [thread.count(x) for x in ('class="meta"', "This request: ", 'aria-label="Copy question"', 'aria-label="Copy answer"')] == [3] * 4
     assert len(calls) == 2 and calls[1]["messages"][1]["content"].endswith("How do readiness probes work?\nFollow-up: how do I turn it off?")
 
 

@@ -437,7 +437,8 @@ function earlier(entry) {
   return turns.map((e) => {
     const run = e.runs.findLast((r) => r.result);
     return el("section", { class: "earlier" }, el("p", { class: "bubble" }, e.question),
-      run && el("div", { class: "answer" }, answerNodes(run.result.answer)),
+      el("div", { class: "tools" }, copyButton("Copy question", e.question, true)),
+      run && el("div", { class: "answer" }, answerNodes(run.result.answer)), run && meta(run), run && tools(e, run),
       run?.result.sources.length > 0 && button("Open with its sources", () => go(e)));
   });
 }
