@@ -160,12 +160,38 @@ from the right version.
   on answers of the final version, are not done yet.
 - **Search:** Recall@8 is 79.9% and Recall@10 is 81.5% on the 64 questions that had an answer in the docs before d66 was corrected. With 16 chunks and linked files, the
   model receives 89.3% of the text it needs.
-- **Spend so far:** $5.31 on models, for everything. Runs that would take the total above $25 are refused.
+- **Spend so far:** $10.03 on models, for everything. Runs that would take the total above $25 are refused.
 
 The 70 development questions have 165 gold texts, checked against git. The 30 hidden questions are kept outside this repository, and their SHA-256 is
 in `decisions.md`. Every run, failed ones included, is in [experiments/experiment_log.csv](experiments/experiment_log.csv). Every answer
 is in `experiments/runs/`, every grade in `experiments/judged/`, the hand checks in `experiments/grading/`, and the rules and
 decisions in [experiments/decisions.md](experiments/decisions.md). Each paid call is in `experiments/spend.csv`.
+
+### Search and answer quality with ragas
+
+Both versions in one new run on the 70 development questions, scored with [ragas](https://docs.ragas.io) 0.4.4 and gpt-6.1-terra. Recall@5, Precision@5 and MRR@10 come from the hand-approved
+gold texts, not from ragas. Final stands for Part 2, because no Part 2 setup passed.
+
+| | Target | Part 1 | Final | Hit or miss |
+|---|---|---|---|---|
+| Search latency, p95 | at most 200 ms | 249 ms | 247 ms | **miss** |
+| Recall@5 | over 0.85 | 0.747 | 0.763 | **miss** |
+| Precision@5 (0.394 is the highest possible) | at least 0.25 | 0.217 | 0.220 | **miss** |
+| MRR@10 | over 0.80 | 0.601 | 0.616 | **miss** |
+| Context precision | over 0.80 | 0.738 | 0.733 | **miss** |
+| Context recall | over 0.85 | 0.911 | 0.926 | hit |
+| Faithfulness | over 0.90 | 0.960 | 0.957 | hit |
+| Answer correctness | over 0.85 | 0.661 | 0.687 | **miss** |
+
+- **The two versions are not clearly different on any answer score.** Their search differs mainly in one question, about a release date.
+- **Search is slow only when versions are compared:** p95 is 110 to 114 ms for questions about one version.
+- **ragas is stricter on correctness than the table above:** it also takes points off for true statements that the reference answer does not have. In this run our own judge gave Part 1 58 and Final 60 of 70.
+
+The method, the intervals and the reasons are in [experiments/decisions.md](experiments/decisions.md). To score a run again (paid, unless the replies are cached):
+
+```sh
+uv run --with ragas==0.4.4 python -m kdocs.ragas_scores evaluations/dev.jsonl 1230-090644-part1 1230-090644-final
+```
 
 Known limits:
 
@@ -201,6 +227,23 @@ as `./ask`, and nothing else in this project needs it.
 - Past questions stay in the browser. "Your check" saves to `manual_checks.jsonl`, which git ignores. These checks are
   separate from the official hand grades.
 
+## Retrieval trace
+
+Every search made by `answer()` leaves these fields in `trace["retrieval"]`. Runs from 2026-12-30 09:06 UTC on store them in `experiments/runs/`. A question about an uncovered
+version is not searched, so it has none.
+
+| Field | Meaning here |
+|---|---|
+| `query_id` | A new random ID for each question |
+| `tenant_id` | Always `null`: this project has no tenants |
+| `embedding_model` | The local embedding model, or `null` for keyword search alone |
+| `top_k` | Chunks asked for per version |
+| `retrieved_chunks` | Chunks found for all versions together, with the linked files. The version filter comes before the search, so nothing is dropped by it here |
+| `filtered_chunks` | Chunks sent to the model, after text shared by several versions is merged |
+| `embedding_latency_ms`, `vector_search_latency_ms`, `reranking_latency_ms` | Time of each step, for all versions together. Part 1 and Final have no reranker, so theirs is 0 |
+| `total_retrieval_latency_ms` | The whole search. It also holds the keyword search and loading the text, so it is more than the sum of the three |
+| `cache_hit` | Always `false`: searches are not cached |
+
 ## Development
 
 ```sh
@@ -217,6 +260,7 @@ uv run python -m kdocs.evaluate --config draft \
 | `src/kdocs/versions.py`, `retrieve.py`, `dense.py` | Version rules, keyword search, dense search and fusing |
 | `src/kdocs/answer.py`, `models.py` | Prompt, quotes, model calls, prices, spend |
 | `src/kdocs/evaluate.py`, `judge.py`, `retrieval.py`, `check_questions.py` | Logged runs, scoring, search experiments, question checks |
+| `src/kdocs/ragas_scores.py` | Scores of a run from ragas, which is not installed with the project |
 | `src/kdocs/web.py`, `web/`, `system.py` | The test console: its server, its page, and the answers about this project |
 | `experiments/*.py`, `grade`, `grading/` | Scripts for single experiments, and the page for grading by hand |
 | `configs/` | One file per setup. Choose one with `./ask --config <name>` |

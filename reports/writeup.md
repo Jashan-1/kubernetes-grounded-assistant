@@ -81,5 +81,5 @@ was changed after I saw the result. With it, Part 1 drops from 59 to 58.
 - **Hindi is unreliable.** One Hindi question was answered well. Another was declined, although the docs answer it. Only two were tried.
 - **Times are from one laptop in India,** one question at a time. A live widget would need its own test.
 
-**Spend:** $5.31 so far, of which $3.76 was for grading. The limit was $30. I used AI coding tools throughout. Every run, including the failed
+**Spend:** $10.03 so far, of which $8.40 was for grading. The limit was $30. I used AI coding tools throughout. Every run, including the failed
 ones, is in `experiments/experiment_log.csv`, and every rule and decision in `experiments/decisions.md`.

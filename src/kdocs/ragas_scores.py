@@ -57,7 +57,7 @@ def ranking(facts, trace):
 
 
 def ragas_metrics(purpose):
-    """The four ragas metrics. Every request they make is written to the spend ledger."""
+    """(the client, the four ragas metrics). Every request they make is written to the spend ledger."""
     import os
 
     os.environ["RAGAS_DO_NOT_TRACK"] = "true"  # otherwise ragas sends usage data to its makers
@@ -92,8 +92,8 @@ def ragas_metrics(purpose):
     llm = llm_factory(MODEL, client=client, cache=cache, reasoning_effort=EFFORT, max_tokens=8000,
                       extra_body={"prompt_cache_options": {"mode": "explicit"}})  # as in models.py
     embeddings = OpenAIEmbeddings(client=client, model=EMBEDDINGS, cache=cache)
-    return {"context_precision": ContextPrecision(llm=llm), "context_recall": ContextRecall(llm=llm),
-            "faithfulness": Faithfulness(llm=llm), "answer_correctness": AnswerCorrectness(llm=llm, embeddings=embeddings)}
+    return client, {"context_precision": ContextPrecision(llm=llm), "context_recall": ContextRecall(llm=llm), "faithfulness": Faithfulness(llm=llm),
+                    "answer_correctness": AnswerCorrectness(llm=llm, embeddings=embeddings)}
 
 
 async def judged(metrics, question, line, texts):
@@ -117,7 +117,7 @@ async def judged(metrics, question, line, texts):
 
 async def score_run(questions, run_id, lines):
     """A reply that is already in the cache is free, so a run that stopped can simply be started again."""
-    db, metrics = connect(), ragas_metrics(f"ragas-{run_id}")
+    db, (client, metrics) = connect(), ragas_metrics(f"ragas-{run_id}")
 
     async def one(line):
         q, trace = questions[line["id"]], line["trace"]
@@ -126,7 +126,8 @@ async def score_run(questions, run_id, lines):
         return {"id": q["id"], "outcome": trace["outcome"], **found, **await judged(metrics, q, line, texts),
                 "retrieval": trace.get("retrieval")}
 
-    return await asyncio.gather(*map(one, lines))
+    async with client:
+        return await asyncio.gather(*map(one, lines))
 
 
 def save(run_id, scores):

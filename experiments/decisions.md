@@ -856,3 +856,26 @@ search score of that run was seen.
 
 - The author first wrote over 0.75 for Precision@5 and "20%" for search latency, and changed both, still before seeing a score. 0.75 cannot be reached with these labels: the highest
   possible value is 0.394, because most questions have only one or two labelled chunks. The 20% did not say of what.
+
+**Results (2026-12-30).** Runs `1230-090644-part1` and `1230-090644-final`. Every score is in `experiments/ragas/`.
+
+| | Target | Part 1 | Final | Hit or miss |
+|---|---|---|---|---|
+| Search latency, p95 | at most 200 ms | 249 ms | 247 ms | **miss** |
+| Recall@5 | over 0.85 | 0.747 | 0.763 | **miss** |
+| Precision@5 (0.394 is the highest possible) | at least 0.25 | 0.217 | 0.220 | **miss** |
+| MRR@10 | over 0.80 | 0.601 | 0.616 | **miss** |
+| Context precision | over 0.80 | 0.738 | 0.733 | **miss** |
+| Context recall | over 0.85 | 0.911 | 0.926 | hit |
+| Faithfulness | over 0.90 | 0.960 | 0.957 | hit |
+| Answer correctness | over 0.85 | 0.661 | 0.687 | **miss** |
+
+- **Both versions hit 2 of 8 targets, the same two.** The search finds nearly everything within the text it sends, but often not in the first 5 chunks.
+- **No clear difference between the versions.** The gain in answer correctness is +0.027, with an interval from -0.010 to +0.060. Recall@5, Precision@5, MRR@10 and context recall differ
+  only through d66, which needs the release dates that Part 1 does not search. Context precision is lower in Final by 0.006.
+- **The search is slow only when versions are compared.** For the 61 questions about one version, p95 is 110 ms (Part 1) and 114 ms (Final). The 7 questions about several versions have a median of
+  about 250 ms and take up to 615 ms. Each version is searched in turn, and the same question is embedded again for each. The older runs show the same.
+- **Answer correctness is stricter than our own judge**, which gave 58 and 60 of 70 correct in the same runs. ragas also takes points off for true statements that the reference answer does not
+  have, and a quarter of the score is similarity of wording. Answers our judge calls correct get 0.70 (Part 1) and 0.72 (Final) on average, so 0.85 is hard to reach with these short references.
+- ragas counts "I did not find it in the pages I checked" as a claim that needs proof, which can lower the faithfulness of honest answers.
+- One grading pass, so the noise of the grading model itself was not measured. ragas cost $4.48.
