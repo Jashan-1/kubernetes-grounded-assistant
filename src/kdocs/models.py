@@ -82,6 +82,18 @@ def cost_of(model, usage):
             + usage["output"] * p["output"]) / 1e6
 
 
+def usage_of(response):
+    u = response.usage
+    details = u.prompt_tokens_details
+    return {
+        "input": u.prompt_tokens,
+        "cached": getattr(details, "cached_tokens", None) or 0,
+        "cache_write": getattr(details, "cache_write_tokens", None) or 0,
+        "output": u.completion_tokens,  # includes reasoning
+        "reasoning": getattr(u.completion_tokens_details, "reasoning_tokens", None) or 0,
+    }
+
+
 def call(model, messages, schema, *, effort, max_tokens, timeout, purpose):
     form = {"type": "json_schema", "json_schema": {"name": "reply", "strict": True, "schema": schema}}
     extra = {"extra_body": {"prompt_cache_options": {"mode": "explicit"}}} if model in NO_CACHE_WRITES else {}
@@ -103,15 +115,7 @@ def call(model, messages, schema, *, effort, max_tokens, timeout, purpose):
         **extra,
     )
     ms = (time.perf_counter() - started) * 1000
-    u = response.usage
-    details = u.prompt_tokens_details
-    usage = {
-        "input": u.prompt_tokens,
-        "cached": getattr(details, "cached_tokens", None) or 0,
-        "cache_write": getattr(details, "cache_write_tokens", None) or 0,
-        "output": u.completion_tokens,  # includes reasoning
-        "reasoning": getattr(u.completion_tokens_details, "reasoning_tokens", None) or 0,
-    }
+    usage = usage_of(response)
     cost = cost_of(model, usage)
     record(purpose, response.model, usage, cost)
     host = ""

@@ -822,3 +822,27 @@ and refuses to overwrite another index. The file also holds the credit and the l
 this command.
 Tested in a new clone with empty caches, from the local file: 64 seconds for the packages and 209 for the index and the embedding model, so about 4.5 minutes instead of 31.
 The time to download the 78 MB from GitHub is not included. The unpublished address gives a clear error with the two rebuild commands.
+
+## RAG quality with ragas (2026-12-30, written before its run)
+
+The author asked for ragas scores of both parts. Part 1 is `part1`. No Part 2 setup passed, so Part 2 is `final`, the version that will be shipped.
+**These scores describe the two versions. They do not choose or change anything**, and Final stays as it is.
+
+- **One new run of both**, on the 70 development questions, in turns and alone, because older runs do not have the new retrieval trace. The hidden
+  questions are not used.
+- **ragas 0.4.4 with its own prompts and formulas**, not changed. The grading model is `gpt-6.1-terra` at medium effort, as in `judge.py`, so it is not one of the
+  models compared. Answer correctness also uses `text-embedding-3-small`, with the ragas weights of 0.75 and 0.25.
+- **What it reads:** the same pieces of text the model received, in the same order, without the evidence IDs. The version notes that code adds to an answer are removed first.
+- **Which questions:** faithfulness on every answered question. The others on the 65 questions that have an answer in the docs (with the corrected label of d66).
+- **Recall@5 and MRR@10** as defined above, from the chunks of the run itself, cut to `top_k`. So for several versions MRR looks at 8 chunks each, not 10. **Precision@5** is
+  the share of the first 5 chunks that hold a gold text, as a mean over the versions. Most questions have one or two such chunks, so the highest possible value is 0.394.
+- **Search latency** is `total_retrieval_latency_ms`.
+- The same prompt gets the same stored reply. Where both versions received the same text, the grade is therefore the same too.
+- The difference between the parts is given with a 95% bootstrap interval over the questions.
+
+Targets, proposed by the AI tool and not yet confirmed by the author. Search latency, Recall@5 and MRR@10 were already known for this search (p95 about 140 ms, 0.759 and 0.610), so
+those three are goals and not blind predictions:
+
+| Search p95 | Recall@5 | Precision@5 | MRR@10 | Context precision | Context recall | Faithfulness | Answer correctness |
+|---|---|---|---|---|---|---|---|
+| at most 200 ms | 0.80 | 0.25 | 0.70 | 0.70 | 0.85 | 0.90 | 0.70 |

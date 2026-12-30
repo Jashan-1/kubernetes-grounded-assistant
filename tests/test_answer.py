@@ -120,6 +120,23 @@ def test_hybrid_search_reaches_the_answer_and_keeps_to_the_version(db, fake):
         A.answer(db, QUESTION, CONFIG | {"search": "typo"})
 
 
+def test_every_search_leaves_a_retrieval_trace(db, fake):
+    fields = """query_id tenant_id embedding_model top_k retrieved_chunks filtered_chunks embedding_latency_ms
+                vector_search_latency_ms reranking_latency_ms total_retrieval_latency_ms cache_hit""".split()
+    fake(ok("E1"), ok("E1"), ok("E1"))
+    one = A.answer(db, QUESTION, CONFIG | {"search": "hybrid"})[1]["retrieval"]
+    two = A.answer(db, "Compare readiness probes in 1.35 and 1.38", CONFIG | {"search": "hybrid"})[1]["retrieval"]
+    keyword = A.answer(db, QUESTION, CONFIG)[1]["retrieval"]
+    for r in (one, two, keyword):
+        assert list(r) == fields and r["retrieved_chunks"] >= r["filtered_chunks"] > 0
+        parts = r["embedding_latency_ms"] + r["vector_search_latency_ms"] + r["reranking_latency_ms"]
+        assert parts <= r["total_retrieval_latency_ms"]
+    assert one["embedding_model"] and one["embedding_latency_ms"] > 0 and one["vector_search_latency_ms"] > 0
+    assert two["retrieved_chunks"] > two["filtered_chunks"]  # text shared by the versions is sent once
+    assert keyword["embedding_model"] is None and keyword["embedding_latency_ms"] == 0
+    assert one["query_id"] != keyword["query_id"]
+
+
 def test_every_retry_counts_in_cost_and_latency(db, monkeypatch):
     down = models.APIError("down", request=SimpleNamespace(headers={}), body=None)
     replies = iter(["not json", ok("E1"), down, ok("E1")])

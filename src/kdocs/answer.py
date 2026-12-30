@@ -4,6 +4,7 @@ import hashlib
 import re
 import time
 import tomllib
+import uuid
 import zlib
 from functools import partial
 
@@ -267,15 +268,15 @@ def notes(resolved):
     return text
 
 
-def finder(db, search, extras=False):
-    """How chunks are ranked: bm25, hybrid, or hybrid+rerank."""
+def finder(db, search, extras=False, timed=None):
+    """How chunks are ranked: bm25, hybrid, or hybrid+rerank. timed: a retrieval trace that gets the time of each step."""
     if search == "bm25":
         return None
     if search not in ("hybrid", "hybrid+rerank"):
         raise ValueError(f"unknown search {search!r}")
     from kdocs import dense  # slow to import, and not needed for BM25 or an uncovered version
 
-    return partial(dense.find, db, rerank=search == "hybrid+rerank", extras=extras)
+    return partial(dense.find, db, rerank=search == "hybrid+rerank", extras=extras, timed=timed)
 
 
 def answer(db, question, config, purpose="ask"):
@@ -295,9 +296,18 @@ def answer(db, question, config, purpose="ask"):
                     f"{COVERED}.", [], "version_not_covered")
 
     k = config["chunks"] if len(resolved.versions) == 1 else config["chunks_multi"]
-    trace["chunks"] = search_all(db, question, resolved.versions, k, finder(db, config["search"], config.get("extras", False)))
-    evidence, ids = show(load(db, trace["chunks"]))
+    # README, "Retrieval trace", says what each field means here
+    seen = trace["retrieval"] = {
+        "query_id": str(uuid.uuid4()), "tenant_id": None, "embedding_model": None, "top_k": k, "retrieved_chunks": 0,
+        "filtered_chunks": 0, "embedding_latency_ms": 0.0, "vector_search_latency_ms": 0.0, "reranking_latency_ms": 0.0,
+        "total_retrieval_latency_ms": 0.0, "cache_hit": False}  # there are no tenants and no search cache
+    trace["chunks"] = search_all(db, question, resolved.versions, k,
+                                 finder(db, config["search"], config.get("extras", False), seen))
+    chunks = load(db, trace["chunks"])
+    evidence, ids = show(chunks)
     trace["retrieval_ms"] = (time.perf_counter() - started) * 1000
+    seen.update(retrieved_chunks=sum(map(len, trace["chunks"].values())), filtered_chunks=len(chunks),
+                total_retrieval_latency_ms=trace["retrieval_ms"])
     declined = f"I could not find an answer to this in the Kubernetes {', '.join(resolved.versions)} docs."
     declined += notes(resolved._replace(assumed=False))
     if not ids:
